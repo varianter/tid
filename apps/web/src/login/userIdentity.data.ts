@@ -1,5 +1,5 @@
 import { organizations, userIdentities, userRoles, users } from "@tid/db/schema";
-import { and, eq, exists, getTableColumns, sql } from "drizzle-orm";
+import { and, eq, exists, getTableColumns, notExists, sql } from "drizzle-orm";
 import type { User } from "../domain/users/user";
 import { database } from "../framework/database";
 
@@ -37,9 +37,34 @@ export async function findUserByIdentity(
   return user;
 }
 
-export async function findUserByEmail(email: string): Promise<User | undefined> {
+/** The user registered with `email`, or else with `otherEmail`, another address of the same person. */
+export async function findUserByEmail(
+  email: string,
+  otherEmail?: string,
+): Promise<User | undefined> {
   const [user] = await selectUsers().where(sql`lower(${users.email}) = lower(${email})`);
-  return user;
+  return user ?? (otherEmail ? findUserByEmail(otherEmail) : undefined);
+}
+
+/**
+ * Someone in the organization by the same name who has never logged in: likely the person signing
+ * up, registered with an address their login doesn't carry.
+ */
+export async function findNamesakeWithoutLogin(name: string, orgId: number) {
+  const [namesake] = await database
+    .select({ name: users.name, email: users.email })
+    .from(users)
+    .where(
+      and(
+        eq(users.orgId, orgId),
+        sql`lower(${users.name}) = lower(${name})`,
+        notExists(
+          database.select().from(userIdentities).where(eq(userIdentities.userId, users.id)),
+        ),
+      ),
+    )
+    .limit(1);
+  return namesake;
 }
 
 // Registered users have no identity until their first login, so they are matched on email.

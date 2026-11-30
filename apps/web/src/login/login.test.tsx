@@ -22,6 +22,11 @@ function signUp(headers: Record<string, string>, form: Record<string, string>) {
   return app.request("/signup", { method: "POST", headers, body: new URLSearchParams(form) });
 }
 
+/** An ID token as oauth2-proxy forwards it, carrying `claims`. */
+function idToken(claims: Record<string, string>) {
+  return `Bearer header.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.signature`;
+}
+
 const anna = { "x-auth-request-user": "anna-sub", "x-auth-request-email": "anna@variant.se" };
 let kariId: number;
 
@@ -63,6 +68,36 @@ test("links by email on first login, then by subject", async () => {
   expect(await afterEmailChange.text()).toBe(String(kariId));
 });
 
+test("links by the sign-in name when the email is an alias the user wasn't registered with", async () => {
+  const [registered] = await database
+    .insert(users)
+    .values({ name: "Siv", email: "sh@variant.no", orgId: await organizationIdBySlug("oslo") })
+    .returning();
+  const response = await requestAs({
+    "x-auth-request-user": "siv-sub",
+    "x-auth-request-email": "siv.hansen@variant.no",
+    authorization: idToken({ preferred_username: "SH@variant.no" }),
+  });
+  expect(await response.text()).toBe(String(registered?.id));
+});
+
+test("sign-up won't create a second account for someone registered under another address", async () => {
+  const oslo = await organizationIdBySlug("oslo");
+  await database.insert(users).values({ name: "Nora Berg", email: "nb@variant.no", orgId: oslo });
+  const nora = {
+    "x-auth-request-user": "nora-sub",
+    "x-auth-request-email": "nora.berg@variant.no",
+  };
+  const response = await signUp(nora, { name: "nora berg", organizationId: String(oslo) });
+  expect(response.status).toBe(422);
+  expect(await response.text()).toContain("registered as nb@variant.no");
+  const created = await database
+    .select()
+    .from(users)
+    .where(eq(users.email, "nora.berg@variant.no"));
+  expect(created).toEqual([]);
+});
+
 test("rejects a new subject that reuses a linked user's email", async () => {
   const response = await requestAs({
     "x-auth-request-user": "new-hire-sub",
@@ -78,11 +113,10 @@ test("sign-up offers only the organizations in the country of the email domain",
 });
 
 test("sign-up prefills the name from the Entra ID token", async () => {
-  const claims = Buffer.from(JSON.stringify({ name: "Ola Martin Nordmann" })).toString("base64url");
   const ola = {
     "x-auth-request-user": "ola-sub",
     "x-auth-request-email": "ola@variant.no",
-    authorization: `Bearer header.${claims}.signature`,
+    authorization: idToken({ name: "Ola Martin Nordmann" }),
   };
   const page = await (await requestAs(ola, "/signup")).text();
   expect(page).toContain('value="Ola Martin Nordmann"');
