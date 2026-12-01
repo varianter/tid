@@ -81,6 +81,59 @@ test("links by the sign-in name when the email is an alias the user wasn't regis
   expect(await response.text()).toBe(String(registered?.id));
 });
 
+test("links by the email when the email and the sign-in name are registered to different users", async () => {
+  const oslo = await organizationIdBySlug("oslo");
+  const [byEmail] = await database
+    .insert(users)
+    .values([
+      { name: "Lea", email: "lea@variant.no", orgId: oslo },
+      { name: "Lars", email: "lh@variant.no", orgId: oslo },
+    ])
+    .returning();
+  const response = await requestAs({
+    "x-auth-request-user": "lea-sub",
+    "x-auth-request-email": "lea@variant.no",
+    authorization: idToken({ preferred_username: "lh@variant.no" }),
+  });
+  expect(await response.text()).toBe(String(byEmail?.id));
+});
+
+test("names the registered address when the sign-in name's user is linked to someone else", async () => {
+  const oslo = await organizationIdBySlug("oslo");
+  await database.insert(users).values({ name: "Tor", email: "tor@variant.no", orgId: oslo });
+  await requestAs({ "x-auth-request-user": "tor-sub", "x-auth-request-email": "tor@variant.no" });
+
+  const response = await requestAs({
+    "x-auth-request-user": "another-sub",
+    "x-auth-request-email": "tor.alias@variant.no",
+    authorization: idToken({ preferred_username: "tor@variant.no" }),
+  });
+  expect(response.status).toBe(403);
+  expect(await response.text()).toContain("tor@variant.no is already linked");
+});
+
+test("sign-up sends someone registered under their sign-in name home, without a second account", async () => {
+  const oslo = await organizationIdBySlug("oslo");
+  await database.insert(users).values({ name: "Mona", email: "mo@variant.no", orgId: oslo });
+  const mona = {
+    "x-auth-request-user": "mona-sub",
+    "x-auth-request-email": "mona.olsen@variant.no",
+    authorization: idToken({ preferred_username: "mo@variant.no" }),
+  };
+
+  const page = await requestAs(mona, "/signup");
+  expect(page.status).toBe(302);
+  expect(page.headers.get("location")).toBe("/");
+  const submitted = await signUp(mona, { name: "Mona", organizationId: String(oslo) });
+  expect(submitted.status).toBe(302);
+  expect(submitted.headers.get("location")).toBe("/");
+  const created = await database
+    .select()
+    .from(users)
+    .where(eq(users.email, "mona.olsen@variant.no"));
+  expect(created).toEqual([]);
+});
+
 test("rejects a new subject that reuses a linked user's email", async () => {
   const response = await requestAs({
     "x-auth-request-user": "new-hire-sub",

@@ -49,15 +49,16 @@ export const requireProxyUser = (tenantId: string) =>
 
     let user = await findUserByIdentity(tenantId, subject);
     if (!user) {
-      const userWithEmail = await findUserByEmail(email, signInName);
+      const registered = await findUserByEmail(email, signInName);
       // A user can't exist without an organization, so new people choose one first.
-      if (!userWithEmail) return c.redirect(signupPath);
-      user = await linkIdentity(tenantId, subject, userWithEmail);
+      if (!registered) return c.redirect(signupPath);
+      user = await linkIdentity(tenantId, subject, registered);
+      // Names the registered address, which may be the sign-in name rather than the email.
+      if (!user)
+        throw new HTTPException(403, {
+          message: `${registered.email} is already linked to a different sign-in. Ask the developers for help.`,
+        });
     }
-    if (!user)
-      throw new HTTPException(403, {
-        message: `${email} is already linked to a different sign-in. Ask the developers for help.`,
-      });
 
     c.set("user", user);
     await next();
