@@ -81,23 +81,6 @@ test("links by the sign-in name when the email is an alias the user wasn't regis
   expect(await response.text()).toBe(String(registered?.id));
 });
 
-test("sign-up won't create a second account for someone registered under another address", async () => {
-  const oslo = await organizationIdBySlug("oslo");
-  await database.insert(users).values({ name: "Nora Berg", email: "nb@variant.no", orgId: oslo });
-  const nora = {
-    "x-auth-request-user": "nora-sub",
-    "x-auth-request-email": "nora.berg@variant.no",
-  };
-  const response = await signUp(nora, { name: "nora berg", organizationId: String(oslo) });
-  expect(response.status).toBe(422);
-  expect(await response.text()).toContain("registered as nb@variant.no");
-  const created = await database
-    .select()
-    .from(users)
-    .where(eq(users.email, "nora.berg@variant.no"));
-  expect(created).toEqual([]);
-});
-
 test("rejects a new subject that reuses a linked user's email", async () => {
   const response = await requestAs({
     "x-auth-request-user": "new-hire-sub",

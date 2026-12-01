@@ -8,12 +8,7 @@ import { employeeCountry } from "./employeeEmail";
 import { NotAnEmployeePage } from "./notAnEmployeePage";
 import { readProxyIdentity } from "./proxyLogin.middleware";
 import { SignUpFormPage, type SignUpProps, signUpForm } from "./signUp.form";
-import {
-  findNamesakeWithoutLogin,
-  findUserByEmail,
-  findUserByIdentity,
-  identityProvider,
-} from "./userIdentity.data";
+import { findUserByEmail, findUserByIdentity, identityProvider } from "./userIdentity.data";
 
 type Identity = { subject: string; email: string; signInName?: string; name?: string };
 
@@ -55,14 +50,6 @@ export const signUp = (
     onSubmit: async (_c, { name, organizationId }, props) => {
       if (!props.organizations.some((organization) => organization.id === organizationId)) {
         return { fieldErrors: { organizationId: ["Choose your organization"] } };
-      }
-      // A second account would split the person's hours in two. A different person by the same
-      // name is rarer, and the developers can sort that out by hand.
-      const namesake = await findNamesakeWithoutLogin(name, organizationId);
-      if (namesake) {
-        return {
-          formError: `${namesake.name} already has an account, registered as ${namesake.email}. If that's you, ask the developers to connect it to ${props.email}, rather than signing up again.`,
-        };
       }
       await database.transaction(async (transaction) => {
         const [user] = await transaction
