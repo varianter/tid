@@ -10,7 +10,7 @@ import { readProxyIdentity } from "./proxyLogin.middleware";
 import { SignUpFormPage, type SignUpProps, signUpForm } from "./signUp.form";
 import { findUserByEmail, findUserByIdentity, identityProvider } from "./userIdentity.data";
 
-type Identity = { subject: string; email: string; name?: string };
+type Identity = { subject: string; email: string; signInName?: string; name?: string };
 
 // Someone has to be the first manager, since managers assign everyone else's role. Only granted on
 // sign-up, so removing the role later sticks.
@@ -31,7 +31,7 @@ export const signUp = (
       if (!identity) throw new HTTPException(401, { message: "Not logged in" });
       const existingUser =
         (await findUserByIdentity(tenantId, identity.subject)) ??
-        (await findUserByEmail(identity.email));
+        (await findUserByEmail(identity.email, identity.signInName));
       if (existingUser) return c.redirect("/");
       const country = employeeCountry(identity.email);
       if (!country) {

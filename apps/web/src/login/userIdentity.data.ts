@@ -37,9 +37,15 @@ export async function findUserByIdentity(
   return user;
 }
 
-export async function findUserByEmail(email: string): Promise<User | undefined> {
+/** The user registered with `email`, or else with `otherEmail`, another address of the same person. */
+export async function findUserByEmail(
+  email: string,
+  otherEmail?: string,
+): Promise<User | undefined> {
   const [user] = await selectUsers().where(sql`lower(${users.email}) = lower(${email})`);
-  return user;
+  const isOtherAddress =
+    otherEmail !== undefined && otherEmail.toLowerCase() !== email.toLowerCase();
+  return user ?? (isOtherAddress ? findUserByEmail(otherEmail) : undefined);
 }
 
 // Registered users have no identity until their first login, so they are matched on email.
