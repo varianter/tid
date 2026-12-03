@@ -6,7 +6,8 @@ import { onlyRow, organizationIdBySlug } from "./rows";
 
 /**
  * October 2026 with hours on every kind of project, logged from Oslo, Bergen and across contract
- * owners in both countries. `member` is Ola in Oslo; `portalId` is Oslo's hourly project and
+ * owners in both countries. Per in Bergen worked on two of Oslo's projects, and Ola in Oslo on
+ * Stockholm's. `member` is Ola in Oslo; `portalId` is Oslo's hourly project and
  * `internalId` its non-billable one.
  */
 export async function seedInvoicingMonth() {
@@ -70,6 +71,7 @@ export async function seedInvoicingMonth() {
     { userId: member.id, taskId: fixed.taskId, spentOn: monday, minutes: 60 },
     { userId: member.id, taskId: internal.taskId, spentOn: monday, minutes: 60 },
     { userId: bergenMember.id, taskId: portal.taskId, spentOn: tuesday, minutes: 60 },
+    { userId: bergenMember.id, taskId: fixed.taskId, spentOn: tuesday, minutes: 60 },
     { userId: bergenMember.id, taskId: bergenOwned.taskId, spentOn: monday, minutes: 60 },
     { userId: member.id, taskId: swedish.taskId, spentOn: monday, minutes: 60 },
   ]);

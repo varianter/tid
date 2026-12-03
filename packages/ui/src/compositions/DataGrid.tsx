@@ -1,5 +1,6 @@
 import { type Child, createContext, type PropsWithChildren, useContext } from "hono/jsx";
 import { classes } from "../primitives/attributes";
+import type { Palette } from "../primitives/ColorMode";
 
 /**
  * Text columns share the spare width; the others take their content's width. Numbers and
@@ -77,32 +78,46 @@ const rowClass = "grid-all-columns grid-subgrid items-center b-b bc-subtle bg-wa
 /**
  * With `href` the whole row is a link; with `for` it's the label of that form control. A row with
  * actions of its own links from its title instead, since a link can't hold buttons. A `nested`
- * row breaks down the row above it, so it's indented and quieter.
+ * row breaks down the row above it, so it's indented and quieter. A `tint` sets a row apart
+ * from its neighbours in a faint shade of that palette.
  */
 function DataGridRow({
   href,
   for: labelFor,
   nested,
+  tint,
   children,
-}: PropsWithChildren<{ href?: string; for?: string; nested?: boolean }>) {
+}: PropsWithChildren<{ href?: string; for?: string; nested?: boolean; tint?: Palette }>) {
   const cells = <Cells>{children}</Cells>;
-  const className = classes(rowClass, nested ? "py-2xs pr-xs pl-l fs-xs ink-subtle" : "p-xs fs-s");
+  const className = classes(
+    rowClass,
+    `${nested ? "py-2xs pr-xs pl-l fs-xs ink-subtle" : "p-xs fs-s"}${tint ? " surface-tinted" : ""}`,
+  );
+  // A color-mode element would carry the palette, but can't be a row of the grid, so the row takes
+  // the palette's surfaces itself. Its hover washes over the tint, so it washes stronger to show.
+  const style = tint
+    ? [
+        `--surface-tinted: light-dark(var(--palette-${tint}-100), var(--palette-${tint}-800))`,
+        `--surface-tint-target: light-dark(var(--palette-${tint}-300), var(--palette-${tint}-600))`,
+        "--wash-strength: 45%",
+      ].join("; ")
+    : undefined;
   if (href) {
     return (
-      <a composite-component="DataGrid.Row" href={href} class={className}>
+      <a composite-component="DataGrid.Row" href={href} class={className} style={style}>
         {cells}
       </a>
     );
   }
   if (labelFor) {
     return (
-      <label composite-component="DataGrid.Row" for={labelFor} class={className}>
+      <label composite-component="DataGrid.Row" for={labelFor} class={className} style={style}>
         {cells}
       </label>
     );
   }
   return (
-    <div composite-component="DataGrid.Row" class={className}>
+    <div composite-component="DataGrid.Row" class={className} style={style}>
       {cells}
     </div>
   );

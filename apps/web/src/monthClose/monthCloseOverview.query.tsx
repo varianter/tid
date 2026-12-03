@@ -10,11 +10,9 @@ import { countryVisibility } from "../domain/managers/manager";
 import { countryNames } from "../domain/organizations/country";
 import type { UserEnv } from "../domain/users/user";
 import { database } from "../framework/database";
-import { Filtered } from "../framework/filter";
 import { yearsAround } from "../framework/periodNavigation";
 import { type QueryProps, queryPage } from "../framework/queryPage";
 import { sumBillableHours } from "../invoiceData/invoicedHours";
-import { FixedPriceCheckbox } from "../projects/fixedPriceFilter";
 import { reportUrl } from "../reports/reports.url";
 import { type BilledProject, loadBilledProjects } from "./billedProjects.data";
 import { loadConsultantHours } from "./consultantHours.data";
@@ -39,12 +37,12 @@ type OrganizationToClose = {
 /** Every organization with its month close status and the projects its consultants billed. */
 async function loadOrganizationsToClose(
   c: Context<UserEnv>,
-  { month, fixedPrice }: { month: Temporal.PlainYearMonth; fixedPrice?: boolean },
+  { month }: { month: Temporal.PlainYearMonth },
 ): Promise<OrganizationToClose[]> {
   const canViewCountry = countryVisibility(c.get("user"));
   const [allOrganizations, projects] = await Promise.all([
     database.select().from(organizations).orderBy(organizations.country, organizations.name),
-    loadBilledProjects(month, fixedPrice === true),
+    loadBilledProjects(month),
   ]);
   return Promise.all(
     allOrganizations.map(async (organization): Promise<OrganizationToClose> => {
@@ -60,14 +58,14 @@ async function loadOrganizationsToClose(
         consultantsHref: canView
           ? consultantHoursUrl.path({ month, organization: organization.slug })
           : undefined,
-        // Only billable hours, so the report adds up to the row it opens from.
+        // Only billable hours, fixed price included, so the report adds up to the row it opens from.
         reportHref: canView
           ? reportUrl.path({
               organization: organization.slug,
               month,
               tab: "overview",
               billable: true,
-              fixedPrice,
+              fixedPrice: true,
             })
           : undefined,
         monthCloseLocked: lock !== undefined,
@@ -156,32 +154,22 @@ function MonthCloseOverviewPage({
         </PeriodNavigation>
       }
     >
-      <MonthCloseTabs
-        active="overview"
-        month={month}
-        organization={ownOrganization}
-        fixedPrice={query.fixedPrice}
-      />
-      <Filtered by={<FixedPriceCheckbox />}>
-        <DataGrid
-          columns={[
-            { label: "Organization" },
-            { label: "Consultants missing hours", kind: "number" },
-            { label: "Month close", kind: "fit" },
-            { label: "Hours", kind: "number" },
-            { label: "Amount", kind: "number" },
-          ]}
-        >
-          {[...Map.groupBy(organizations, (organization) => organization.country)].map(
-            ([country, members]) => (
-              <CountryRows
-                title={countryNames[country]}
-                organizations={members.toSorted(byAmount)}
-              />
-            ),
-          )}
-        </DataGrid>
-      </Filtered>
+      <MonthCloseTabs active="overview" month={month} organization={ownOrganization} />
+      <DataGrid
+        columns={[
+          { label: "Organization" },
+          { label: "Consultants missing hours", kind: "number" },
+          { label: "Month close", kind: "fit" },
+          { label: "Hours", kind: "number" },
+          { label: "Amount", kind: "number" },
+        ]}
+      >
+        {[...Map.groupBy(organizations, (organization) => organization.country)].map(
+          ([country, members]) => (
+            <CountryRows title={countryNames[country]} organizations={members.toSorted(byAmount)} />
+          ),
+        )}
+      </DataGrid>
     </Page>
   );
 }
