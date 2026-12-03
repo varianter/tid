@@ -31,7 +31,7 @@ export function toInvoiceData({
   const hoursOn = (day: Temporal.PlainDate) =>
     consultants.reduce((total, consultant) => total + (consultant.hoursByDay.get(day.day) ?? 0), 0);
   return {
-    title: `Invoice data – ${project.client} – ${period}`,
+    title: `Invoice details – ${project.client} – ${period}`,
     client: project.client,
     project: project.name,
     period,
@@ -105,7 +105,7 @@ export function toSubcontractorInvoiceData(
   const total = sumAmounts(lines);
   const [someCurrency] = Object.keys(total);
   return {
-    title: `Invoice data – ${client} – ${period}`,
+    title: `Invoice details – ${client} – ${period}`,
     client,
     period,
     lines: lines.map((line) => ({

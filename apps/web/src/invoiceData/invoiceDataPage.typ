@@ -18,14 +18,14 @@
       grid(
         columns: (1fr, auto),
         align: horizon,
-        [Invoice data · #data.client · #data.period], image("variant-wordmark.svg", width: 67pt),
+        [Invoice details · #data.client · #data.period], image("variant-wordmark.svg", width: 67pt),
       )
     })),
   )
 
   grid(
     columns: (1fr, auto),
-    text(size: 40pt, weight: 600, tracking: -0.02em)[Invoice data],
+    text(size: 40pt, weight: 600, tracking: -0.02em)[Invoice details],
     image("variant-symbol.svg", width: 28pt),
   )
   v(48pt)
