@@ -15,10 +15,7 @@ export type BilledProject = {
  * The projects to invoice in `month`, once for each organization whose consultants logged hours on
  * them, with only those hours. Internal invoicing aside, this is what each organization earned.
  */
-export function loadBilledProjects(
-  month: Temporal.PlainYearMonth,
-  includeFixedPrice: boolean,
-): Promise<BilledProject[]> {
+export function loadBilledProjects(month: Temporal.PlainYearMonth): Promise<BilledProject[]> {
   const view = timeEntriesExport;
   return (
     database
@@ -33,7 +30,7 @@ export function loadBilledProjects(
       .innerJoin(projects, eq(projects.code, view.projectCode))
       // The view names the consultant's organization by its legal name.
       .innerJoin(organizations, eq(organizations.legalName, view.accountName))
-      .where(invoicedHoursIn(month, includeFixedPrice))
+      .where(invoicedHoursIn(month))
       .groupBy(organizations.id, projects.id)
   );
 }

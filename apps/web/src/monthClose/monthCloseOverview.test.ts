@@ -21,11 +21,11 @@ test("the month close overview splits a project's hours by the consultants' orga
   const parts = page.split('composite-component="DataGrid.');
   const row = (name: string) => parts.find((part) => part.includes(`>${name}</`)) ?? "";
 
-  // Portal is Oslo's, but Per logged an hour on it from Bergen. Fixed price is left out.
+  // Portal and Fixed are Oslo's, but Per logged an hour on each from Bergen. Fixed price counts.
   const oslo = row("Oslo");
-  expect(oslo).toContain('<data value="8.5">');
+  expect(oslo).toContain('<data value="9.5">');
   expect(oslo).toContain(formatAmount(11250, "NOK", "withCurrency"));
-  expect(row("Bergen")).toContain('<data value="2">');
+  expect(row("Bergen")).toContain('<data value="3">');
   // Stockholm billed nothing, so its hours and amount are blank rather than zero.
   expect(row("Stockholm")).not.toContain("<data value=");
   // Ola logged a fraction of October, so Oslo has a consultant to chase.
@@ -33,6 +33,6 @@ test("the month close overview splits a project's hours by the consultants' orga
   expect(oslo).toContain('href="/month-close/2026-10/consultants?organization=oslo"');
   // The organization opens as the report of the same billable hours.
   expect(oslo).toContain(
-    'href="/reports?organization=oslo&amp;month=2026-10&amp;tab=overview&amp;billable=yes"',
+    'href="/reports?organization=oslo&amp;month=2026-10&amp;tab=overview&amp;billable=yes&amp;fixedPrice=yes"',
   );
 });
