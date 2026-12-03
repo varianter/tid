@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { managersOnly, projectManagersOnly } from "../domain/managers/manager.middleware";
+import { managersOnly } from "../domain/managers/manager.middleware";
 import type { UserEnv } from "../domain/users/user";
 import { addTask } from "./addTask.command";
 import { chooseBilling } from "./chooseBilling.query";
@@ -17,7 +17,7 @@ export const projects = new Hono<UserEnv>()
   .on(["GET", "POST"], "/new/:billing", managersOnly, startProject)
   .get("/:id", projectDetails)
   .get("/:projectId/report", projectReport)
-  .on(["GET", "POST"], "/:id/edit", projectManagersOnly, editProject)
-  .on(["GET", "POST"], "/:id/delete", projectManagersOnly, deleteProject)
-  .on(["GET", "POST"], "/:id/tasks/new", projectManagersOnly, addTask)
-  .on(["GET", "POST"], "/:id/tasks/:taskId/edit", projectManagersOnly, renameTask);
+  .on(["GET", "POST"], "/:id/edit", managersOnly, editProject)
+  .on(["GET", "POST"], "/:id/delete", managersOnly, deleteProject)
+  .on(["GET", "POST"], "/:id/tasks/new", managersOnly, addTask)
+  .on(["GET", "POST"], "/:id/tasks/:taskId/edit", managersOnly, renameTask);

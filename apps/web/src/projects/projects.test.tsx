@@ -153,7 +153,7 @@ test("employees see only their own country's projects, managers every country's"
   expect((await requestAs(manager, "/projects?organization=se")).status).toBe(200);
 });
 
-test("only managers of a project's organizations change it, but any manager can staff it with their own consultants", async () => {
+test("any manager changes and staffs any project, whichever organizations take part", async () => {
   const started = await requestAs(manager, "/projects/new/hourly", {
     name: "Intranet",
     code: "ACME-4",
@@ -172,12 +172,10 @@ test("only managers of a project's organizations change it, but any manager can 
       userId: String(consultant.id),
     });
 
-  expect((await addTask(bergenManager)).status).toBe(403);
-  expect((await assign(bergenManager, member)).status).toBe(422);
-  expect((await assign(bergenManager, bergenMember)).status).toBe(303);
-  // Bergen takes part now, so its managers share the project.
+  // Only Oslo takes part, as the contract owner.
   expect((await addTask(bergenManager)).status).toBe(303);
   expect((await assign(bergenManager, member)).status).toBe(303);
+  expect((await assign(bergenManager, bergenMember)).status).toBe(303);
 });
 
 test("a consultant with logged time is rolled off by ending the assignment, which keeps its rates", async () => {
