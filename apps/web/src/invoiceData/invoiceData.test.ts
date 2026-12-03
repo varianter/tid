@@ -93,19 +93,20 @@ test("the zip holds the invoice data of every invoice on the page", async () => 
     'filename="10 October - invoice data.zip"',
   );
   const files = unzipSync(await response.bytes());
+  // By the organization that sends each invoice, then who sends it.
   expect(Object.keys(files)).toEqual([
-    "OL-4.pdf",
-    "OL-4.csv",
-    "OL-2.pdf",
-    "OL-2.csv",
-    "OL-1.pdf",
-    "OL-1.csv",
-    "OL-5.pdf",
-    "OL-5.csv",
-    "bergen-oslo.pdf",
-    "bergen-oslo.csv",
-    "oslo-stockholm.pdf",
-    "oslo-stockholm.csv",
+    "Variant Bergen AS/Uten ansvarlig/OL-4.pdf",
+    "Variant Bergen AS/Uten ansvarlig/OL-4.csv",
+    "Variant Oslo AS/Uten ansvarlig/OL-2.pdf",
+    "Variant Oslo AS/Uten ansvarlig/OL-2.csv",
+    "Variant Oslo AS/Ola/OL-1.pdf",
+    "Variant Oslo AS/Ola/OL-1.csv",
+    "Variant Stockholm AB/Uten ansvarlig/OL-5.pdf",
+    "Variant Stockholm AB/Uten ansvarlig/OL-5.csv",
+    "Variant Bergen AS/Internfakturering/bergen-oslo.pdf",
+    "Variant Bergen AS/Internfakturering/bergen-oslo.csv",
+    "Variant Oslo AS/Internfakturering/oslo-stockholm.pdf",
+    "Variant Oslo AS/Internfakturering/oslo-stockholm.csv",
   ]);
   const pdfs = Object.entries(files).filter(([name]) => name.endsWith(".pdf"));
   expect(pdfs.every(([, bytes]) => isPdf(bytes))).toBe(true);

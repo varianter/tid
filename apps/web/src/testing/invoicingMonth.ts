@@ -31,6 +31,7 @@ export async function seedInvoicingMonth() {
     name: string,
     billing: "hourly" | "fixed_fee" | "non_billable",
     contractOwnerId = oslo,
+    invoicingLeadId?: number,
   ) => {
     const { id } = onlyRow(
       await database
@@ -41,6 +42,7 @@ export async function seedInvoicingMonth() {
           name,
           billing,
           currency: billing === "non_billable" ? null : "NOK",
+          invoicingLeadId,
         })
         .returning(),
     );
@@ -52,7 +54,8 @@ export async function seedInvoicingMonth() {
     );
     return { id, taskId: task.id };
   };
-  const portal = await project("OL-1", "Portal", "hourly");
+  // Ola sends Portal's invoice; the others have no invoicing lead.
+  const portal = await project("OL-1", "Portal", "hourly", oslo, member.id);
   const fixed = await project("OL-2", "Fixed", "fixed_fee");
   const internal = await project("OL-3", "Internal", "non_billable");
   const bergenOwned = await project("OL-4", "Bergen owned", "hourly", bergen);

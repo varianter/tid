@@ -137,6 +137,17 @@ export const subcontractorInvoiceDataFileName = (
   extension: "pdf" | "csv",
 ) => `${safeFileName(`${subcontractor}-${contractOwner}`)}.${extension}`;
 
+/**
+ * Where a client invoice's files go in the month's zip: under the contract owner, by its legal
+ * name, then the invoicing lead who sends it.
+ */
+export const clientInvoiceDataFolder = (contractOwner: string, invoicingLead: string | null) =>
+  `${safeFileName(contractOwner)}/${safeFileName(invoicingLead ?? "Uten ansvarlig")}`;
+
+/** Where a subcontractor's invoice files go in the month's zip: under it, by its legal name. */
+export const subcontractorInvoiceDataFolder = (subcontractor: string) =>
+  `${safeFileName(subcontractor)}/Internfakturering`;
+
 // Replaces characters some file systems refuse.
 const safeFileName = (name: string) => name.replace(/[/\\:*?"<>|\p{Cc}]/gu, "-");
 

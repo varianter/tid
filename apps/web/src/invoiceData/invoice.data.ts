@@ -28,6 +28,8 @@ export type InvoicedProject = {
 export type ClientInvoice = InvoicedProject & {
   /** The contract owner's name. */
   invoicedBy: string;
+  /** The contract owner's legal name. */
+  invoicedByLegalName: string;
   invoicingLead: string | null;
 };
 
@@ -154,6 +156,7 @@ function selectClientInvoices(where: SQL | undefined): Promise<ClientInvoice[]> 
     .select({
       ...invoicedProjectColumns,
       invoicedBy: organizations.name,
+      invoicedByLegalName: organizations.legalName,
       invoicingLead: users.name,
     })
     .from(view)
@@ -162,7 +165,7 @@ function selectClientInvoices(where: SQL | undefined): Promise<ClientInvoice[]> 
     .innerJoin(organizations, eq(organizations.id, projectOrganizations.orgId))
     .leftJoin(users, eq(users.id, projects.invoicingLeadId))
     .where(where)
-    .groupBy(projects.id, view.clientName, organizations.name, users.name)
+    .groupBy(projects.id, view.clientName, organizations.id, users.name)
     .orderBy(organizations.name, view.clientName, projects.name);
 }
 

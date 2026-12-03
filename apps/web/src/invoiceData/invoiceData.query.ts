@@ -14,10 +14,12 @@ import {
   type SubcontractorInvoice,
 } from "./invoice.data";
 import {
+  clientInvoiceDataFolder,
   invoiceDataFileName,
   invoiceDataTemplate,
   invoiceDataZipFileName,
   subcontractorInvoiceDataFileName,
+  subcontractorInvoiceDataFolder,
   subcontractorInvoiceDataTemplate,
   toInvoiceData,
   toSubcontractorInvoiceData,
@@ -76,17 +78,24 @@ export const invoiceDataZip = async (c: Context<UserEnv>) => {
   if (c.env) getBunServer<Bun.Server<unknown>>(c)?.timeout(c.req.raw, 0);
   const { clientInvoices, subcontractorInvoices } = await loadInvoices(query.month);
   const files: Record<string, Uint8Array> = {};
-  const add = async (which: string, make: () => Promise<(InvoiceDataFile | undefined)[]>) => {
-    for (const file of await bothFiles(which, make)) files[file.name] = file.body;
+  const add = async (
+    which: string,
+    folder: string,
+    make: () => Promise<(InvoiceDataFile | undefined)[]>,
+  ) => {
+    for (const file of await bothFiles(which, make)) files[`${folder}/${file.name}`] = file.body;
   };
   for (const invoice of clientInvoices) {
-    await add(`${invoice.name} (${invoice.code})`, async () => [
+    const folder = clientInvoiceDataFolder(invoice.invoicedByLegalName, invoice.invoicingLead);
+    await add(`${invoice.name} (${invoice.code})`, folder, async () => [
       await pdfFile(invoice.id, query.month),
       await csvFile(invoice.id, query.month),
     ]);
   }
   for (const invoice of subcontractorInvoices) {
-    await add(`${invoice.invoicedBy}'s invoice to ${invoice.contractOwner.legalName}`, async () => [
+    const which = `${invoice.invoicedBy}'s invoice to ${invoice.contractOwner.legalName}`;
+    const folder = subcontractorInvoiceDataFolder(invoice.subcontractor.legalName);
+    await add(which, folder, async () => [
       await subcontractorPdfFile(invoice, query.month),
       await subcontractorCsvFile(invoice, query.month),
     ]);
