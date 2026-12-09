@@ -1,4 +1,4 @@
-// Lays out a `SubcontractorInvoiceData` from invoiceData.ts, which formats every value.
+// Lays out a `SubcontractorInvoiceData` from invoiceDataPdf.ts, which formats every value.
 #let data = json(bytes(sys.inputs.data))
 #import "invoiceDataPage.typ": header-fill, invoice-data-page, rule
 #show: invoice-data-page.with(data)

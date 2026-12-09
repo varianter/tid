@@ -9,8 +9,8 @@ import { and, eq, inArray, ne, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { database } from "../framework/database";
 import type { Billing } from "../projects/billing";
-import type { SubcontractedHours } from "./invoiceData";
-import { invoicedHoursIn } from "./invoicedHours";
+import type { SubcontractedHours } from "./invoiceDataPdf";
+import { invoicedHoursIn, loggedBy } from "./invoicedHours";
 
 /** A project's billable hours in a month, and their amount at the client's price. */
 export type InvoicedProject = {
@@ -123,8 +123,7 @@ export function loadSubcontractedHours(
           view.projectCode,
           invoiced.map((project) => project.code),
         ),
-        // The view names the consultant's organization by its legal name.
-        eq(view.accountName, subcontractor.legalName),
+        loggedBy(subcontractor.legalName),
         invoicedHoursIn(month),
       ),
     )
@@ -195,8 +194,7 @@ async function selectSubcontractorInvoices(
     .innerJoin(projects, eq(projects.code, view.projectCode))
     .innerJoin(projectOrganizations, contractOwnerOf(projects.id))
     .innerJoin(contractOwner, eq(contractOwner.id, projectOrganizations.orgId))
-    // The view names the consultant's organization by its legal name.
-    .innerJoin(organizations, eq(organizations.legalName, view.accountName))
+    .innerJoin(organizations, loggedBy(organizations.legalName))
     .where(and(where, ne(organizations.id, contractOwner.id)))
     .groupBy(projects.id, view.clientName, organizations.id, contractOwner.id)
     .orderBy(organizations.name, contractOwner.legalName, view.clientName, projects.name);

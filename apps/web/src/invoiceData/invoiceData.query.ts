@@ -14,17 +14,6 @@ import {
   type SubcontractorInvoice,
 } from "./invoice.data";
 import {
-  clientInvoiceDataFolder,
-  invoiceDataFileName,
-  invoiceDataTemplate,
-  invoiceDataZipFileName,
-  subcontractorInvoiceDataFileName,
-  subcontractorInvoiceDataFolder,
-  subcontractorInvoiceDataTemplate,
-  toInvoiceData,
-  toSubcontractorInvoiceData,
-} from "./invoiceData";
-import {
   invoiceDataCsvUrl,
   invoiceDataPdfUrl,
   invoiceDataZipUrl,
@@ -33,8 +22,28 @@ import {
 } from "./invoiceData.url";
 import { toInvoiceDataCsv } from "./invoiceDataCsv";
 import { loadInvoiceDataCsv, loadSubcontractedEntries } from "./invoiceDataCsv.data";
+import {
+  clientInvoiceDataFolder,
+  invoiceDataFileName,
+  invoiceDataZipFileName,
+  subcontractorInvoiceDataFileName,
+  subcontractorInvoiceDataFolder,
+} from "./invoiceDataFileNames";
+import {
+  invoiceDataTemplate,
+  subcontractorInvoiceDataTemplate,
+  toInvoiceData,
+  toSubcontractorInvoiceData,
+} from "./invoiceDataPdf";
 
 type InvoiceDataFile = { name: string; body: Uint8Array };
+
+/** An invoice's files and where they go in the month's zip. Undefined files mean it changed. */
+type ZippedInvoice = {
+  which: string;
+  folder: string;
+  makeFiles: () => Promise<(InvoiceDataFile | undefined)[]>;
+};
 
 export const invoiceDataPdf = async (c: Context<UserEnv>) => {
   const query = invoiceDataPdfUrl.read(c.req.url);
@@ -77,28 +86,29 @@ export const invoiceDataZip = async (c: Context<UserEnv>) => {
   // Tests call the app without a Bun server.
   if (c.env) getBunServer<Bun.Server<unknown>>(c)?.timeout(c.req.raw, 0);
   const { clientInvoices, subcontractorInvoices } = await loadInvoices(query.month);
+  const invoices: ZippedInvoice[] = [
+    ...clientInvoices.map((invoice) => ({
+      which: `${invoice.name} (${invoice.code})`,
+      folder: clientInvoiceDataFolder(invoice.invoicedByLegalName, invoice.invoicingLead),
+      makeFiles: async () => [
+        await pdfFile(invoice.id, query.month),
+        await csvFile(invoice.id, query.month),
+      ],
+    })),
+    ...subcontractorInvoices.map((invoice) => ({
+      which: `${invoice.invoicedBy}'s invoice to ${invoice.contractOwner.legalName}`,
+      folder: subcontractorInvoiceDataFolder(invoice.subcontractor.legalName),
+      makeFiles: async () => [
+        await subcontractorPdfFile(invoice, query.month),
+        await subcontractorCsvFile(invoice, query.month),
+      ],
+    })),
+  ];
   const files: Record<string, Uint8Array> = {};
-  const add = async (
-    which: string,
-    folder: string,
-    make: () => Promise<(InvoiceDataFile | undefined)[]>,
-  ) => {
-    for (const file of await bothFiles(which, make)) files[`${folder}/${file.name}`] = file.body;
-  };
-  for (const invoice of clientInvoices) {
-    const folder = clientInvoiceDataFolder(invoice.invoicedByLegalName, invoice.invoicingLead);
-    await add(`${invoice.name} (${invoice.code})`, folder, async () => [
-      await pdfFile(invoice.id, query.month),
-      await csvFile(invoice.id, query.month),
-    ]);
-  }
-  for (const invoice of subcontractorInvoices) {
-    const which = `${invoice.invoicedBy}'s invoice to ${invoice.contractOwner.legalName}`;
-    const folder = subcontractorInvoiceDataFolder(invoice.subcontractor.legalName);
-    await add(which, folder, async () => [
-      await subcontractorPdfFile(invoice, query.month),
-      await subcontractorCsvFile(invoice, query.month),
-    ]);
+  for (const invoice of invoices) {
+    for (const file of await invoiceFiles(invoice)) {
+      files[`${invoice.folder}/${file.name}`] = file.body;
+    }
   }
   // PDFs are compressed already, so the zip only stores them.
   const zip = zipSync(files, { level: 0 });
@@ -167,13 +177,10 @@ async function subcontractorCsvFile(
  * One invoice at a time, and failing the whole zip if its files can't be made: a zip missing an
  * invoice's data is easy to send without noticing.
  */
-async function bothFiles(
-  which: string,
-  make: () => Promise<(InvoiceDataFile | undefined)[]>,
-): Promise<InvoiceDataFile[]> {
+async function invoiceFiles({ which, makeFiles }: ZippedInvoice): Promise<InvoiceDataFile[]> {
   let files: (InvoiceDataFile | undefined)[];
   try {
-    files = await make();
+    files = await makeFiles();
   } catch (error) {
     throw new HTTPException(500, {
       message: `The invoice data of ${which} couldn't be made, so nothing was downloaded`,

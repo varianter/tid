@@ -1,5 +1,5 @@
-import { timeEntriesExport } from "@tid/db/schema";
-import { and } from "drizzle-orm";
+import { type organizations, timeEntriesExport } from "@tid/db/schema";
+import { and, eq } from "drizzle-orm";
 import { inMonth } from "../framework/monthCondition";
 import { billableCondition } from "../reports/billableFilter";
 
@@ -13,6 +13,13 @@ export const invoicedHoursIn = (month: Temporal.PlainYearMonth) =>
     inMonth(timeEntriesExport.spentDate, month),
     billableCondition(true, timeEntriesExport.billable),
   );
+
+/**
+ * The hours logged by the consultants of the organization with `legalName`, a value or a column to
+ * join on: the view names the consultant's organization by its legal name.
+ */
+export const loggedBy = (legalName: string | typeof organizations.legalName) =>
+  eq(timeEntriesExport.accountName, legalName);
 
 export const sumBillableHours = (rows: { billableHours: number }[]) =>
   rows.reduce((sum, row) => sum + row.billableHours, 0);

@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { database } from "../framework/database";
 import { inMonth } from "../framework/monthCondition";
 import type { InvoiceDataEntry } from "./invoiceDataCsv";
+import { loggedBy } from "./invoicedHours";
 
 /**
  * A project's code, and each of its entries in `month` by everyone, newest first. Undefined for no
@@ -29,11 +30,7 @@ export const loadSubcontractedEntries = (
   month: Temporal.PlainYearMonth,
 ) =>
   selectEntries(
-    and(
-      inArray(timeEntriesExport.projectCode, projectCodes),
-      // The view names the consultant's organization by its legal name.
-      eq(timeEntriesExport.accountName, legalName),
-    ),
+    and(inArray(timeEntriesExport.projectCode, projectCodes), loggedBy(legalName)),
     month,
   );
 

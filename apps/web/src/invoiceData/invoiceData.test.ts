@@ -4,8 +4,8 @@ import type { Hono } from "hono";
 import type { UserEnv } from "../domain/users/user";
 import { seedInvoicingMonth } from "../testing/invoicingMonth";
 import { requestAsUser, type UserRow } from "../testing/loggedInUser";
-import { toSubcontractorInvoiceData } from "./invoiceData";
 import { invoiceData } from "./invoiceData.routes";
+import { toSubcontractorInvoiceData } from "./invoiceDataPdf";
 
 let member: UserRow;
 let portalId: number;
