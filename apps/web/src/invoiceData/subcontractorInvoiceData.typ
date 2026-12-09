@@ -2,6 +2,7 @@
 #let data = json(bytes(sys.inputs.data))
 #import "invoiceDataPage.typ": header-fill, invoice-data-page, rule
 #show: invoice-data-page.with(data)
+#let in-currency(label) = if data.currency == none { label } else [#label (#data.currency)]
 
 #{
   set text(size: 8pt)
@@ -12,7 +13,7 @@
     fill: (_, y) => if y == 0 { header-fill },
     stroke: (x, y) => (left: if x > 0 { rule }, bottom: if y > 0 { rule }),
     table.header(
-      strong[End client], strong[Project], strong[Consultant], strong[Hours], strong[Rate], strong[Amount],
+      strong[End client], strong[Project], strong[Consultant], strong[Hours], strong(in-currency[Rate]), strong(in-currency[Amount]),
     ),
     ..data.lines.map(line => (line.client, line.project, line.consultant, line.hours, line.rate, line.amount)).flatten(),
     table.footer(repeat: false, strong[Total], [], [], strong(data.hours), [], strong(data.amount)),

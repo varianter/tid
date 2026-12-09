@@ -131,6 +131,8 @@ export function loadSubcontractedHours(
       view.clientName,
       view.projectCode,
       view.projectName,
+      // Two consultants can share a name.
+      view.userEmail,
       view.userName,
       view.billableRate,
       projects.currency,

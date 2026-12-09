@@ -64,8 +64,8 @@ export const subcontractorInvoiceDataPdf = async (c: Context<UserEnv>) => {
   const invoice =
     query &&
     (await loadSubcontractorInvoice(query.subcontractor, query.contractOwner, query.month));
-  if (!invoice || !query) return c.notFound();
-  const file = await subcontractorPdfFile(invoice, query.month);
+  const file = invoice && query && (await subcontractorPdfFile(invoice, query.month));
+  if (!file) return c.notFound();
   return fileDownload(file.body, file.name, "application/pdf");
 };
 
@@ -74,8 +74,8 @@ export const subcontractorInvoiceDataCsv = async (c: Context<UserEnv>) => {
   const invoice =
     query &&
     (await loadSubcontractorInvoice(query.subcontractor, query.contractOwner, query.month));
-  if (!invoice || !query) return c.notFound();
-  const file = await subcontractorCsvFile(invoice, query.month);
+  const file = invoice && query && (await subcontractorCsvFile(invoice, query.month));
+  if (!file) return c.notFound();
   return fileDownload(file.body, file.name, "text/csv; charset=utf-8");
 };
 
@@ -143,12 +143,14 @@ async function csvFile(
   };
 }
 
+/** Undefined when its hours were cleared since the invoice was loaded. */
 async function subcontractorPdfFile(
   invoice: SubcontractorInvoice,
   month: Temporal.PlainYearMonth,
-): Promise<InvoiceDataFile> {
+): Promise<InvoiceDataFile | undefined> {
   const { subcontractor, contractOwner } = invoice;
   const hours = await loadSubcontractedHours(invoice, month);
+  if (hours.length === 0) return undefined;
   return {
     name: subcontractorInvoiceDataFileName(subcontractor.slug, contractOwner.slug, "pdf"),
     body: await renderPdf(
@@ -158,15 +160,17 @@ async function subcontractorPdfFile(
   };
 }
 
+/** Undefined when its entries were cleared since the invoice was loaded. */
 async function subcontractorCsvFile(
   { subcontractor, contractOwner, projects }: SubcontractorInvoice,
   month: Temporal.PlainYearMonth,
-): Promise<InvoiceDataFile> {
+): Promise<InvoiceDataFile | undefined> {
   const entries = await loadSubcontractedEntries(
     projects.map((project) => project.code),
     subcontractor.legalName,
     month,
   );
+  if (entries.length === 0) return undefined;
   return {
     name: subcontractorInvoiceDataFileName(subcontractor.slug, contractOwner.slug, "csv"),
     body: new TextEncoder().encode(toInvoiceDataCsv(entries)),

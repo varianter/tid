@@ -25,5 +25,5 @@
 
 #if data.at("amount", default: none) != none {
   v(24pt)
-  align(right)[Total amount #h(8pt) #strong(data.amount)]
+  align(right)[Total amount (#data.currency) #h(8pt) #strong(data.amount)]
 }

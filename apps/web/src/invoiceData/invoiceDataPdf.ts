@@ -10,6 +10,8 @@ export type InvoiceData = {
   project: string;
   period: string;
   amount?: string;
+  /** Named once, by the amount, which leaves it out. */
+  currency?: string;
   days: { label: string; dayOff: boolean }[];
   consultants: { name: string; days: string[]; total: string }[];
   totals: { days: string[]; total: string };
@@ -39,6 +41,7 @@ export function toInvoiceData({
       amount !== undefined && project.currency
         ? formatAmount(amount, project.currency, "exact")
         : undefined,
+    currency: project.currency ?? undefined,
     days: days.map((day) => ({
       label: String(day.day),
       dayOff: !calendar.isWorkday(day),
@@ -71,6 +74,8 @@ export type SubcontractorInvoiceData = {
   }[];
   hours: string;
   amount: string;
+  /** Named once, in the amounts' labels, when every amount is in it. Each names its own otherwise. */
+  currency: string | null;
 };
 
 /** A consultant's billable hours on a project in a month, at their rate that month. */
@@ -108,6 +113,7 @@ export function toSubcontractorInvoiceData(
     title: `Invoice details – ${client} – ${period}`,
     client,
     period,
+    currency: currencies.size === 1 ? ([...currencies][0] ?? null) : null,
     lines: lines.map((line) => ({
       client: line.client,
       project: `${line.projectName} (${line.projectCode})`,

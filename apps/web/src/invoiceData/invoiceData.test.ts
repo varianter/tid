@@ -148,6 +148,8 @@ test("a subcontractor's invoice has a line per consultant and project, adding up
     ],
   );
   expect(data.client).toBe("Variant Oslo AS");
+  // The amounts leave the currency out, so the PDF names it in their labels.
+  expect(data.currency).toBe("NOK");
   expect(
     data.lines.map(({ client, project, rate, amount }) => [client, project, rate, amount]),
   ).toEqual([
