@@ -9,19 +9,14 @@ export function MonthCloseTabs({
   active,
   month,
   organization,
-  fixedPrice,
 }: {
   active: "overview" | "consultants" | "invoiceData";
   month: Temporal.PlainYearMonth;
   organization: string;
-  fixedPrice?: boolean;
 }) {
   return (
     <Tabs aria-label="Month close" class="self-start">
-      <Tabs.Link
-        href={monthCloseOverviewUrl.path({ month, fixedPrice })}
-        active={active === "overview"}
-      >
+      <Tabs.Link href={monthCloseOverviewUrl.path({ month })} active={active === "overview"}>
         Overview
       </Tabs.Link>
       <Tabs.Link
@@ -30,10 +25,7 @@ export function MonthCloseTabs({
       >
         Consultants
       </Tabs.Link>
-      <Tabs.Link
-        href={invoiceDataUrl.path({ month, fixedPrice })}
-        active={active === "invoiceData"}
-      >
+      <Tabs.Link href={invoiceDataUrl.path({ month })} active={active === "invoiceData"}>
         Invoice data
       </Tabs.Link>
     </Tabs>

@@ -1,5 +1,6 @@
 import { type Child, createContext, type PropsWithChildren, useContext } from "hono/jsx";
 import { classes } from "../primitives/attributes";
+import { ColorMode, type Palette } from "../primitives/ColorMode";
 
 /**
  * Text columns share the spare width; the others take their content's width. Numbers and
@@ -77,9 +78,31 @@ const rowClass = "grid-all-columns grid-subgrid items-center b-b bc-subtle bg-wa
 /**
  * With `href` the whole row is a link; with `for` it's the label of that form control. A row with
  * actions of its own links from its title instead, since a link can't hold buttons. A `nested`
- * row breaks down the row above it, so it's indented and quieter.
+ * row breaks down the row above it, so it's indented and quieter. A `tint` sets a row apart
+ * from its neighbours in a faint shade of that palette.
  */
 function DataGridRow({
+  href,
+  for: labelFor,
+  nested,
+  tint,
+  children,
+}: PropsWithChildren<{ href?: string; for?: string; nested?: boolean; tint?: Palette }>) {
+  const row = (
+    <DataGridRowElement href={href} for={labelFor} nested={nested}>
+      {children}
+    </DataGridRowElement>
+  );
+  if (!tint) return row;
+  // The color-mode spans the grid as a subgrid of its own, so the row inside still lines up.
+  return (
+    <ColorMode palette={tint} class="grid-all-columns grid-subgrid surface-tinted">
+      {row}
+    </ColorMode>
+  );
+}
+
+function DataGridRowElement({
   href,
   for: labelFor,
   nested,
