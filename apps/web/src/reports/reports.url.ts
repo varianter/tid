@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { consultantFilterField } from "../consultantFilters/consultantFilterSelect";
 import { organizationField } from "../domain/organizations/organizationFilter";
 import { monthField } from "../framework/calendarParams";
 import { pageUrl } from "../framework/pageUrl";
@@ -16,5 +17,7 @@ export const reportUrl = pageUrl(
     tab: z.enum(tabs).catch(tabs[0]),
     ...billableField,
     ...fixedPriceField,
+    // Last, so a form returning to the report can add it without reordering the query.
+    ...consultantFilterField,
   }),
 );
