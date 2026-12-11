@@ -326,6 +326,38 @@ export const monthLocks = pgTable(
   ],
 );
 
+// A person's own named selection of consultants, which narrows a report to them. It belongs to the
+// organization choice it was made for, a slug or a country, as the report's `organization` names it.
+export const reportConsultantFilters = pgTable(
+  "report_consultant_filters",
+  {
+    id: id(),
+    ownerId: reference().references(() => users.id),
+    organization: text().notNull(),
+    name: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("report_consultant_filters_name_unique").on(
+      table.ownerId,
+      table.organization,
+      sql`lower(${table.name})`,
+    ),
+  ],
+);
+
+export const reportConsultantFilterMembers = pgTable(
+  "report_consultant_filter_members",
+  {
+    filterId: reference().references(() => reportConsultantFilters.id, { onDelete: "cascade" }),
+    userId: reference().references(() => users.id),
+  },
+  (table) => [
+    primaryKey({ columns: [table.filterId, table.userId] }),
+    index("report_consultant_filter_members_user_id").on(table.userId),
+  ],
+);
+
 // Defined in migrations/0002_time_entries_export.sql; drizzle-kit can't manage views with lateral
 // joins.
 export const timeEntriesExport = pgView("time_entries_export", {

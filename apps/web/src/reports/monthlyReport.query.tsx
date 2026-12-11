@@ -13,8 +13,19 @@ import {
   StatList,
   Tabs,
 } from "@tid/ui";
+import { attributes } from "@tid/via/attributes";
 import { and, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import type { Child } from "hono/jsx";
+import {
+  findConsultantFilter,
+  listConsultantFilters,
+} from "../consultantFilters/consultantFilter.data";
+import { ConsultantFilterSelect } from "../consultantFilters/consultantFilterSelect";
+import {
+  deleteConsultantFilterPath,
+  editConsultantFilterPath,
+  newConsultantFilterPath,
+} from "../consultantFilters/consultantFilters.url";
 import { consultantPath } from "../consultants/consultants.url";
 import { type Amounts, addAmounts, formatAmounts } from "../domain/amount/amount";
 import { capacityMinutes } from "../domain/capacity/capacity";
@@ -24,6 +35,7 @@ import {
   OrganizationSelect,
   resolveOrganizationFilter,
 } from "../domain/organizations/organizationFilter";
+import type { User } from "../domain/users/user";
 import { database } from "../framework/database";
 import { Filtered } from "../framework/filter";
 import { inMonth } from "../framework/monthCondition";
@@ -38,10 +50,22 @@ import { reportUrl, type Tab, tabs } from "./reports.url";
 export const monthlyReport = queryPage({
   url: reportUrl,
   complete: completeOrganization,
-  loader: async (c, { month, tab, billable, fixedPrice }) => {
+  loader: async (c, query) => {
+    const { month, tab, billable, fixedPrice, consultants } = query;
     const organizationFilter = await resolveOrganizationFilter(c);
     if (organizationFilter instanceof Response) return organizationFilter;
     const { selected } = organizationFilter;
+    const viewer: User = c.get("user");
+    const [consultantFilters, consultantFilter] = await Promise.all([
+      listConsultantFilters(viewer.id, selected.value),
+      consultants === undefined ? undefined : findConsultantFilter(viewer.id, consultants),
+    ]);
+    // Someone else's filter, a deleted one, or one made for another organization narrows nothing,
+    // so it leaves the address rather than show a report it doesn't describe.
+    if (consultants !== undefined && consultantFilter?.organization !== selected.value) {
+      return c.redirect(reportUrl.path({ ...query, consultants: undefined }));
+    }
+    const members = consultantFilter?.memberIds;
     const view = timeEntriesExport;
     const inReport = and(
       inArray(
@@ -49,6 +73,12 @@ export const monthlyReport = queryPage({
         selected.organizations.map((organization) => organization.legalName),
       ),
       inMonth(view.spentDate, month),
+      // The export view names people by email, the one column it shares with users.
+      members &&
+        inArray(
+          view.userEmail,
+          database.select({ email: users.email }).from(users).where(inArray(users.id, members)),
+        ),
       billableCondition(billable, view.billable),
       // Fixed price only narrows billable hours, so a report without filters has every hour.
       billable ? fixedPriceCondition(fixedPrice, projects.billing) : undefined,
@@ -140,6 +170,7 @@ export const monthlyReport = queryPage({
             selected.organizations.map((organization) => organization.id),
           ),
           or(isNull(users.lastDay), gte(users.lastDay, firstDayOf(month))),
+          members && inArray(users.id, members),
         ),
       );
     const capacityHours =
@@ -148,7 +179,15 @@ export const monthlyReport = queryPage({
           sum + capacityMinutes(month, selected.country, selected.fullDayMinutes, lastDay),
         0,
       ) / 60;
-    return { organizationFilter, report, total, capacityHours, currency };
+    return {
+      organizationFilter,
+      consultantFilters,
+      consultantFilter,
+      report,
+      total,
+      capacityHours,
+      currency,
+    };
   },
   view: ReportPage,
 });
@@ -207,6 +246,8 @@ const tabLabels: Record<Tab, string> = {
 
 function ReportPage({
   organizationFilter,
+  consultantFilters,
+  consultantFilter,
   report,
   total,
   capacityHours,
@@ -215,6 +256,10 @@ function ReportPage({
   href,
 }: {
   organizationFilter: OrganizationFilter;
+  /** The viewer's saved filters for the organization, to pick from. */
+  consultantFilters: { id: number; name: string }[];
+  /** The one the report is narrowed to, if any. */
+  consultantFilter: { id: number; name: string } | undefined;
   report: ReportRows;
   total: Totals;
   capacityHours: number;
@@ -233,6 +278,23 @@ function ReportPage({
   return (
     <Page
       title="Reports"
+      actions={[
+        {
+          label: "New filter",
+          href: newConsultantFilterPath(organizationFilter.selected.value, href({})),
+          [attributes.layer]: true,
+        },
+        consultantFilter !== undefined && {
+          label: "Edit filter",
+          href: editConsultantFilterPath(consultantFilter.id, href({})),
+          [attributes.layer]: true,
+        },
+        consultantFilter !== undefined && {
+          label: "Delete filter",
+          href: deleteConsultantFilterPath(consultantFilter.id, href({ consultants: undefined })),
+          [attributes.layer]: true,
+        },
+      ]}
       period={
         <PeriodNavigation
           previousHref={href({ month: month.subtract({ months: 1 }) })}
@@ -249,6 +311,9 @@ function ReportPage({
         by={
           <>
             <OrganizationSelect {...organizationFilter} />
+            {(consultantFilters.length > 0 || consultantFilter) && (
+              <ConsultantFilterSelect filters={consultantFilters} selected={consultantFilter?.id} />
+            )}
             <BillableCheckbox />
             {query.billable && <FixedPriceCheckbox />}
           </>
@@ -266,7 +331,8 @@ function ReportPage({
           <div class="b-all bc-subtle br-l p-m mt-s">
             {table.rows.length === 0 ? (
               <EmptyState title="No hours logged">
-                No time was logged in {formatMonth(month)}.
+                No time was logged in {formatMonth(month)}
+                {consultantFilter && ` by the consultants in ${consultantFilter.name}`}.
               </EmptyState>
             ) : (
               <DataGrid columns={table.columns}>
