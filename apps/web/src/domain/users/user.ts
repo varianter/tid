@@ -1,6 +1,9 @@
 import type { organizations, users } from "@tid/db/schema";
 
-/** Who is logged in, with what most pages ask about them. Login loads it afresh for each request. */
+/**
+ * A person with what most pages ask about them, usually who is logged in. Login loads it afresh
+ * for each request.
+ */
 export type User = typeof users.$inferSelect & {
   organization: typeof organizations.$inferSelect;
   isManager: boolean;

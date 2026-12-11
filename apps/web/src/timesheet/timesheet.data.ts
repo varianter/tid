@@ -2,6 +2,7 @@ import { firstDayOf, lastDayOf } from "@tid/calendar/calendarMonth";
 import { timeEntries } from "@tid/db/schema";
 import { and, eq } from "drizzle-orm";
 import type { User } from "../domain/users/user";
+import { listCurrentPeople } from "../domain/users/user.data";
 import { database } from "../framework/database";
 import { inMonth } from "../framework/monthCondition";
 import { isLockedOn } from "../monthClose/monthLock.data";
@@ -33,3 +34,12 @@ export async function loadTimesheet(
   ]);
   return { tasks, entries, assignedTaskIds: assignedTasks.map((task) => task.id), locked };
 }
+
+/**
+ * Whose timesheets the viewer may pick: everyone in their organization, if they manage it, with
+ * the open timesheet's owner even if they have left. Undefined for anyone else, who has only their own.
+ */
+export const listTeammates = async (viewer: User, owner: Pick<User, "id">) =>
+  viewer.isManager
+    ? { viewerId: viewer.id, people: await listCurrentPeople([owner.id], viewer.orgId) }
+    : undefined;
