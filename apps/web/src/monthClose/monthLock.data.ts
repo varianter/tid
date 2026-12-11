@@ -1,6 +1,6 @@
 import { thisMonthInOslo } from "@tid/calendar/osloClock";
 import { monthLocks, organizations, users } from "@tid/db/schema";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, sql } from "drizzle-orm";
 import { database } from "../framework/database";
 
 const locksMonth = (month: Temporal.PlainYearMonth) =>
@@ -16,6 +16,19 @@ export async function findActiveLock(orgId: number, month: Temporal.PlainYearMon
     .innerJoin(users, eq(users.id, monthLocks.lockedBy))
     .where(isActiveLock(orgId, month));
   return lock;
+}
+
+/** The first month from `month` on that the organization has locked, if any. */
+export async function findLockFrom(orgId: number, month: Temporal.PlainYearMonth) {
+  const [lock] = await database
+    .select({ month: monthLocks.month })
+    .from(monthLocks)
+    .where(
+      and(eq(monthLocks.orgId, orgId), gte(monthLocks.month, month), isNull(monthLocks.unlockedAt)),
+    )
+    .orderBy(monthLocks.month)
+    .limit(1);
+  return lock?.month;
 }
 
 /** The month an organization is closing: last month until it's locked, then this one. */

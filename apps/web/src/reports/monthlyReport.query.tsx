@@ -18,6 +18,7 @@ import type { Child } from "hono/jsx";
 import { consultantPath } from "../consultants/consultants.url";
 import { type Amounts, addAmounts, formatAmounts } from "../domain/amount/amount";
 import { capacityMinutes } from "../domain/capacity/capacity";
+import { loadFixedMonthlyHours } from "../domain/capacity/fixedMonthlyHours.data";
 import {
   completeOrganization,
   type OrganizationFilter,
@@ -108,12 +109,19 @@ export const monthlyReport = queryPage({
               .groupBy(users.id, view.userEmail, view.userName, projects.currency)
               .orderBy(view.userName),
           );
+          const fixedHoursByUser = await loadFixedMonthlyHours(rows.map(({ id }) => id));
           return {
             tab,
             rows: rows.map(({ lastDay, ...row }) => ({
               ...row,
               capacityHours:
-                capacityMinutes(month, selected.country, selected.fullDayMinutes, lastDay) / 60,
+                capacityMinutes(
+                  month,
+                  selected.country,
+                  selected.fullDayMinutes,
+                  lastDay,
+                  fixedHoursByUser.get(row.id),
+                ) / 60,
             })),
           };
         }
@@ -131,7 +139,7 @@ export const monthlyReport = queryPage({
     };
     // Everyone employed in the month, including those who logged nothing.
     const employed = await database
-      .select({ lastDay: users.lastDay })
+      .select({ id: users.id, lastDay: users.lastDay })
       .from(users)
       .where(
         and(
@@ -142,10 +150,18 @@ export const monthlyReport = queryPage({
           or(isNull(users.lastDay), gte(users.lastDay, firstDayOf(month))),
         ),
       );
+    const employedFixedHours = await loadFixedMonthlyHours(employed.map(({ id }) => id));
     const capacityHours =
       employed.reduce(
-        (sum, { lastDay }) =>
-          sum + capacityMinutes(month, selected.country, selected.fullDayMinutes, lastDay),
+        (sum, { id, lastDay }) =>
+          sum +
+          capacityMinutes(
+            month,
+            selected.country,
+            selected.fullDayMinutes,
+            lastDay,
+            employedFixedHours.get(id),
+          ),
         0,
       ) / 60;
     return { organizationFilter, report, total, capacityHours, currency };

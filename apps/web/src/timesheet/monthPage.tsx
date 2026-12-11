@@ -4,7 +4,7 @@ import { daysOf } from "@tid/calendar/calendarMonth";
 import { formatMonth } from "@tid/calendar/dateDisplay";
 import { todayInOslo } from "@tid/calendar/osloClock";
 import { Checkbox, Label, Page, PeriodNavigation } from "@tid/ui";
-import { capacityMinutes } from "../domain/capacity/capacity";
+import { capacityMinutes, type FixedMonthlyHours } from "../domain/capacity/capacity";
 import type { User } from "../domain/users/user";
 import { Filtered, FilterForm, PageSearch } from "../framework/filter";
 import { yearsAround } from "../framework/periodNavigation";
@@ -15,6 +15,7 @@ import { type MonthError, TimesheetGrid, type TimesheetGridProps } from "./times
 
 type Timesheet = Pick<TimesheetGridProps, "tasks" | "entries" | "assignedTaskIds"> & {
   locked: boolean;
+  fixedHours: FixedMonthlyHours[];
 };
 
 /** The month as the page's query asks for it, with one cell showing an error if a save failed. */
@@ -22,7 +23,7 @@ export function MonthPage({
   month,
   user,
   search,
-  timesheet: { tasks, entries, assignedTaskIds, locked },
+  timesheet: { tasks, entries, assignedTaskIds, locked, fixedHours },
   showBillableAssignments,
   error,
 }: {
@@ -90,7 +91,13 @@ export function MonthPage({
             <TimesheetGrid
               days={days}
               calendar={calendarFor(country)}
-              expectedMinutes={capacityMinutes(month, country, fullDayMinutes, user.lastDay)}
+              expectedMinutes={capacityMinutes(
+                month,
+                country,
+                fullDayMinutes,
+                user.lastDay,
+                fixedHours,
+              )}
               tasks={tasks}
               entries={entries}
               cellsAction={cellsActionOf(month, search)}

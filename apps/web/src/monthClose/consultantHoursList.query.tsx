@@ -3,6 +3,7 @@ import { formatDate, formatMonth } from "@tid/calendar/dateDisplay";
 import { dayInOslo, todayInOslo } from "@tid/calendar/osloClock";
 import { formatTotalHours } from "@tid/elements/hours";
 import {
+  Badge,
   ColorMode,
   DataGrid,
   EmptyState,
@@ -271,7 +272,10 @@ function ConsultantGroup({
             </span>
           </span>
           {formatShare(row.billableMinutes, row.minutes)}
-          <span class="ink-subtle">{formatTotalHours(row.expectedMinutes)}</span>
+          <span class="stack-h flex-nowrap items-center justify-end gap-xs ink-subtle">
+            {row.hasFixedHours && <Badge>Fixed</Badge>}
+            {formatTotalHours(row.expectedMinutes)}
+          </span>
           {row.missingMinutes > 0 ? formatTotalHours(row.missingMinutes) : ""}
         </DataGrid.Row>
       ))}

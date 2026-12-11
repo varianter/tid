@@ -78,6 +78,13 @@
       "when": 1794384356431,
       "tag": "0010_user_first_and_last_day",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796130972186,
+      "tag": "0011_fixed_monthly_hours",
+      "breakpoints": true
     }
   ]
 }
