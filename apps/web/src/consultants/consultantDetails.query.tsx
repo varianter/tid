@@ -13,11 +13,15 @@ import {
   Stat,
   StatList,
 } from "@tid/ui";
+import { attributes } from "@tid/via/attributes";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
-import { capacityMinutes } from "../domain/capacity/capacity";
+import { capacityMinutes, fixedMinutesIn } from "../domain/capacity/capacity";
+import { loadFixedMonthlyHours } from "../domain/capacity/fixedMonthlyHours.data";
+import { managesOrganization } from "../domain/managers/manager";
 import type { UserEnv } from "../domain/users/user";
+import { expectedHoursPath } from "../expectedHours/expectedHours.url";
 import { database } from "../framework/database";
 import { inMonth } from "../framework/monthCondition";
 import { yearsAround } from "../framework/periodNavigation";
@@ -43,6 +47,7 @@ export const consultantDetails = queryPage({
         email: users.email,
         firstDay: users.firstDay,
         lastDay: users.lastDay,
+        orgId: users.orgId,
         organizationSlug: organizations.slug,
         country: organizations.country,
         fullDayMinutes: organizations.fullDayMinutes,
@@ -52,6 +57,7 @@ export const consultantDetails = queryPage({
       .where(eq(users.id, userId));
     if (!user) return c.notFound();
 
+    const fixedHours = (await loadFixedMonthlyHours([user.id])).get(user.id) ?? [];
     const currentBillableProjects =
       (await loadCurrentBillableProjects([user.id], todayInOslo())).get(user.id) ?? [];
 
@@ -90,10 +96,18 @@ export const consultantDetails = queryPage({
     return {
       user,
       viewerIsManager: viewer.isManager,
+      canSetExpectedHours: managesOrganization(viewer, user.orgId),
       currentBillableProjects,
       minutes: monthTotals?.minutes ?? 0,
       billableMinutes: monthTotals?.billableMinutes ?? 0,
-      monthCapacityMinutes: capacityMinutes(month, user.country, user.fullDayMinutes, user.lastDay),
+      monthCapacityMinutes: capacityMinutes(
+        month,
+        user.country,
+        user.fullDayMinutes,
+        user.lastDay,
+        fixedHours,
+      ),
+      hasFixedHours: fixedMinutesIn(fixedHours, month) !== null,
       entries,
     };
   },
@@ -103,15 +117,18 @@ export const consultantDetails = queryPage({
 function ConsultantDetailsPage({
   user,
   viewerIsManager,
+  canSetExpectedHours,
   currentBillableProjects,
   minutes,
   billableMinutes,
   monthCapacityMinutes,
+  hasFixedHours,
   entries,
   query: { month },
   href,
 }: {
   user: {
+    id: number;
     name: string;
     email: string;
     firstDay: Temporal.PlainDate | null;
@@ -119,10 +136,12 @@ function ConsultantDetailsPage({
     organizationSlug: string;
   };
   viewerIsManager: boolean;
+  canSetExpectedHours: boolean;
   currentBillableProjects: CurrentProject[];
   minutes: number;
   billableMinutes: number;
   monthCapacityMinutes: number;
+  hasFixedHours: boolean;
   entries: MonthEntry[];
 } & QueryProps<typeof consultantUrl>) {
   return (
@@ -140,6 +159,13 @@ function ConsultantDetailsPage({
           ? { href: consultantsPath(user.organizationSlug), label: "Consultants" }
           : undefined
       }
+      actions={[
+        canSetExpectedHours && {
+          label: "Expected hours",
+          href: expectedHoursPath(user.id),
+          [attributes.layer]: true,
+        },
+      ]}
       period={
         <PeriodNavigation
           previousHref={href({ month: month.subtract({ months: 1 }) })}
@@ -159,6 +185,7 @@ function ConsultantDetailsPage({
               minutes={minutes}
               billableMinutes={billableMinutes}
               capacityMinutes={monthCapacityMinutes}
+              hasFixedHours={hasFixedHours}
             />
             <CurrentProjects
               projects={currentBillableProjects}
@@ -213,10 +240,12 @@ function MonthHours({
   minutes,
   billableMinutes,
   capacityMinutes,
+  hasFixedHours,
 }: {
   minutes: number;
   billableMinutes: number;
   capacityMinutes: number;
+  hasFixedHours: boolean;
 }) {
   const nonBillableMinutes = minutes - billableMinutes;
   return (
@@ -226,6 +255,7 @@ function MonthHours({
         value={formatTotalHours(minutes)}
         share={formatShare(minutes, capacityMinutes)}
         outOf={`${formatTotalHours(capacityMinutes)}`}
+        note={hasFixedHours ? "Fixed hours a month" : undefined}
       >
         <ProgressBar max={capacityMinutes} segments={[{ value: minutes, palette: "purple" }]} />
       </Stat>

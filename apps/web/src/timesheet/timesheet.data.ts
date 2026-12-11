@@ -1,6 +1,7 @@
 import { firstDayOf, lastDayOf } from "@tid/calendar/calendarMonth";
 import { timeEntries } from "@tid/db/schema";
 import { and, eq } from "drizzle-orm";
+import { loadFixedMonthlyHours } from "../domain/capacity/fixedMonthlyHours.data";
 import type { User } from "../domain/users/user";
 import { database } from "../framework/database";
 import { inMonth } from "../framework/monthCondition";
@@ -9,7 +10,8 @@ import { offeredTo, onBillableAssignment, userTasks } from "./loggableTasks";
 
 /**
  * The user's entries in the month, the tasks the timesheet offers them, those it shows unasked
- * unless `showBillableAssignments` is false, and whether the month is locked.
+ * unless `showBillableAssignments` is false, whether the month is locked, and the user's fixed
+ * hours, if a manager set any.
  */
 export async function loadTimesheet(
   user: Pick<User, "id" | "orgId">,
@@ -18,7 +20,7 @@ export async function loadTimesheet(
 ) {
   const from = firstDayOf(month);
   const till = lastDayOf(month);
-  const [entries, assignedTasks, tasks, locked] = await Promise.all([
+  const [entries, assignedTasks, tasks, locked, fixedHours] = await Promise.all([
     database
       .select({
         taskId: timeEntries.taskId,
@@ -30,6 +32,13 @@ export async function loadTimesheet(
     showBillableAssignments ? userTasks().where(onBillableAssignment(user.id, from)) : [],
     userTasks().where(offeredTo(user.id, from, till)),
     isLockedOn(user.orgId, from),
+    loadFixedMonthlyHours([user.id]).then((byUser) => byUser.get(user.id) ?? []),
   ]);
-  return { tasks, entries, assignedTaskIds: assignedTasks.map((task) => task.id), locked };
+  return {
+    tasks,
+    entries,
+    assignedTaskIds: assignedTasks.map((task) => task.id),
+    locked,
+    fixedHours,
+  };
 }

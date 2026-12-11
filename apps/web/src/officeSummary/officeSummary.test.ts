@@ -50,6 +50,16 @@ test("an office adds up its consultants' time, counting each consultant's month 
   expect(totals.get("Stockholm AB")).toMatchObject({ consultants: 0, hours: 0 });
 });
 
+test("a consultant with fixed hours counts them as capacity instead of the calendar", () => {
+  const september = Temporal.PlainYearMonth.from("2026-09");
+  const totals = summarizeOffices(
+    offices,
+    [logged({ userId: 1 }), logged({ userId: 2 })],
+    new Map([[2, [{ fromMonth: september, minutes: 40 * 60 }]]]),
+  );
+  expect(totals.get("Oslo AS")).toMatchObject({ capacityHours: 22 * 7.5 + 40 });
+});
+
 test("the total leaves out money and weighs offices by their hours", () => {
   const totals = summarizeOffices(offices, [
     logged({}),

@@ -16,6 +16,7 @@ import {
 } from "@tid/ui";
 import { between, eq, sql } from "drizzle-orm";
 import { formatAmounts } from "../domain/amount/amount";
+import { loadFixedMonthlyHours } from "../domain/capacity/fixedMonthlyHours.data";
 import { database } from "../framework/database";
 import { yearsAround, yearsNear } from "../framework/periodNavigation";
 import { type QueryProps, queryPage } from "../framework/queryPage";
@@ -82,8 +83,11 @@ export const officeSummary = queryPage({
       loadLoggedTime(period),
       loadLoggedTime(shiftPeriod(period, -1)),
     ]);
-    const current = summarizeOffices(offices, logged);
-    const previous = summarizeOffices(offices, previouslyLogged);
+    const fixedHoursByUser = await loadFixedMonthlyHours([
+      ...new Set([...logged, ...previouslyLogged].map(({ userId }) => userId)),
+    ]);
+    const current = summarizeOffices(offices, logged, fixedHoursByUser);
+    const previous = summarizeOffices(offices, previouslyLogged, fixedHoursByUser);
     return {
       billableByMonth: billablePercentByMonth(logged),
       offices: offices.map((office) => ({
