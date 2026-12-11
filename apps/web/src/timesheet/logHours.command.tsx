@@ -96,7 +96,7 @@ export const logHours = async (c: Context<UserEnv & TimesheetEnv & MonthParamEnv
       <MonthPage
         month={month}
         owner={owner}
-        timesheetPath={c.get("timesheetPath")}
+        isOwn={owner.id === c.get("user").id}
         teammates={await listTeammates(c.get("user"), owner)}
         search={new URL(c.req.url).search}
         timesheet={await loadTimesheet(owner, month, showBillableAssignments)}
@@ -110,10 +110,7 @@ export const logHours = async (c: Context<UserEnv & TimesheetEnv & MonthParamEnv
   if (saved.minutes === 0 && !query.getAll("add").includes(String(task.id))) {
     query.append("add", String(task.id));
   }
-  return c.redirect(
-    monthWithQueryOf(c.get("timesheetPath"), month, query.size ? `?${query}` : ""),
-    303,
-  );
+  return c.redirect(monthWithQueryOf(owner.id, month, query.size ? `?${query}` : ""), 303);
 };
 
 // Saves from the timesheet element: only the cell comes back, as stored, for it to swap in.
@@ -131,7 +128,7 @@ export const logHoursInPlace = async (c: Context<UserEnv & TimesheetEnv & MonthP
       task={task}
       day={day}
       minutes={stored?.minutes ?? 0}
-      action={cellsActionOf(c.get("timesheetPath"), month, new URL(c.req.url).search)}
+      action={cellsActionOf(owner.id, month, new URL(c.req.url).search)}
       error={error}
       // A save refused by a new lock leaves the cell read-only, like the rest of the month.
       locked={error ? await isLockedOn(owner.orgId, day) : false}

@@ -1,40 +1,24 @@
 import { thisMonthInOslo } from "@tid/calendar/osloClock";
 
-/** Where your own timesheet lives. */
-export const ownTimesheetPath = "/timesheet";
-
-/** Where a teammate's timesheet lives, for the managers of their organization. */
-export const teammateTimesheetPath = (userId: number) => `${ownTimesheetPath}/${userId}`;
+// Each person's timesheet lives under their id. `/timesheet` without one leads to your own.
+const timesheetOf = (userId: number) => `/timesheet/${userId}`;
 
 // The current month opens on today, wherever the link comes from.
-export const monthPath = (
-  month: Temporal.PlainYearMonth,
-  showWeekends: boolean,
-  timesheetPath = ownTimesheetPath,
-) =>
-  `${timesheetPath}/month/${month}${showWeekends ? "?weekends=on" : ""}${month.equals(thisMonthInOslo()) ? "#today" : ""}`;
+export const monthPath = (userId: number, month: Temporal.PlainYearMonth, showWeekends: boolean) =>
+  `${timesheetOf(userId)}/month/${month}${showWeekends ? "?weekends=on" : ""}${month.equals(thisMonthInOslo()) ? "#today" : ""}`;
 
 // The query rides along, so a save can return to the same view.
-export const monthWithQueryOf = (
-  timesheetPath: string,
-  month: Temporal.PlainYearMonth,
-  search: string,
-) => `${timesheetPath}/month/${month}${search}`;
+export const monthWithQueryOf = (userId: number, month: Temporal.PlainYearMonth, search: string) =>
+  `${timesheetOf(userId)}/month/${month}${search}`;
 
-export const cellsActionOf = (
-  timesheetPath: string,
-  month: Temporal.PlainYearMonth,
-  search: string,
-) => `${timesheetPath}/month/${month}/cells${search}`;
+export const cellsActionOf = (userId: number, month: Temporal.PlainYearMonth, search: string) =>
+  `${timesheetOf(userId)}/month/${month}/cells${search}`;
 
-export const cellActionOf = (
-  timesheetPath: string,
-  month: Temporal.PlainYearMonth,
-  search: string,
-) => `${timesheetPath}/month/${month}/cell${search}`;
+export const cellActionOf = (userId: number, month: Temporal.PlainYearMonth, search: string) =>
+  `${timesheetOf(userId)}/month/${month}/cell${search}`;
 
 export const billableAssignmentsActionOf = (
-  timesheetPath: string,
+  userId: number,
   month: Temporal.PlainYearMonth,
   search: string,
-) => `${timesheetPath}/month/${month}/billable-assignments${search}`;
+) => `${timesheetOf(userId)}/month/${month}/billable-assignments${search}`;

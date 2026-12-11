@@ -15,7 +15,7 @@ import { database } from "../framework/database";
 import { postForm, requestAsUser, type UserRow } from "../testing/loggedInUser";
 import { onlyRow, organizationIdBySlug } from "../testing/rows";
 import { timesheet } from "./timesheet.routes";
-import { teammateTimesheetPath } from "./timesheet.url";
+import { cellsActionOf, monthWithQueryOf } from "./timesheet.url";
 
 let manager: UserRow;
 let teammate: UserRow;
@@ -32,10 +32,12 @@ const mount = (app: Parameters<Parameters<typeof requestAsUser>[1]>[0]) =>
 const request = (user: UserRow, path: string, init?: RequestInit) =>
   requestAsUser(user, mount, path, init);
 
-const logHours = (as: UserRow, timesheetPath: string) =>
+const monthOf = (owner: UserRow) => monthWithQueryOf(owner.id, month, "");
+
+const logHours = (as: UserRow, owner: UserRow) =>
   request(
     as,
-    `${timesheetPath}/month/${month}/cells`,
+    cellsActionOf(owner.id, month, ""),
     postForm({ taskId: String(taskId), date: day.toString(), hours: "7,5" }),
   );
 
@@ -75,60 +77,56 @@ beforeEach(async () => {
 });
 
 test("a manager registers hours on a teammate's timesheet, which stays theirs", async () => {
-  const kari = teammateTimesheetPath(teammate.id);
-  const page = await (await request(manager, `${kari}/month/${month}`)).text();
+  const page = await (await request(manager, monthOf(teammate))).text();
   expect(page).toContain("Timesheet for Kari");
-  expect(page).toContain(`${kari}/month/${month.add({ months: 1 })}`);
-  expect(page).toContain(`${kari}/month/${month}/cell`);
+  expect(page).toContain(monthWithQueryOf(teammate.id, month.add({ months: 1 }), ""));
+  expect(page).toContain(`${monthOf(teammate)}/cell`);
 
-  const saved = await logHours(manager, kari);
+  const saved = await logHours(manager, teammate);
   expect(saved.status).toBe(303);
-  expect(saved.headers.get("location")).toBe(`${kari}/month/${month}`);
+  expect(saved.headers.get("location")).toBe(monthOf(teammate));
   expect(await loggedBy()).toEqual([teammate.id]);
 
   const inPlace = await request(
     manager,
-    `${kari}/month/${month}/cell`,
+    `${monthOf(teammate)}/cell`,
     postForm({ taskId: String(taskId), date: day.add({ days: 1 }).toString(), hours: "1" }),
   );
   expect(inPlace.status).toBe(200);
   expect(await loggedBy()).toEqual([teammate.id, teammate.id]);
 });
 
-test("your own timesheet saves your hours, beside a teammate's", async () => {
-  await logHours(manager, teammateTimesheetPath(teammate.id));
-  await logHours(manager, "/timesheet");
-  expect((await loggedBy()).sort()).toEqual([manager.id, teammate.id].sort());
+test("your own timesheet lives under your id, which links without one lead to", async () => {
+  const page = await (await request(teammate, monthOf(teammate))).text();
+  expect(page).toContain(">Timesheet<");
+  await logHours(teammate, teammate);
+  expect(await loggedBy()).toEqual([teammate.id]);
+
+  const shared = await request(teammate, `/timesheet/month/${month}?weekends=on`);
+  expect(shared.headers.get("location")).toBe(monthWithQueryOf(teammate.id, month, "?weekends=on"));
+  expect((await request(teammate, "/timesheet")).headers.get("location")).toStartWith(
+    `/timesheet/${teammate.id}/month/`,
+  );
 });
 
 test("the teammate picker leads to the chosen timesheet's address", async () => {
   const picked = await request(
     manager,
-    `/timesheet/month/${month}?weekends=on&add=${taskId}&teammate=${teammate.id}`,
+    `${monthOf(manager)}?weekends=on&add=${taskId}&teammate=${teammate.id}`,
   );
-  expect(picked.headers.get("location")).toBe(
-    `${teammateTimesheetPath(teammate.id)}/month/${month}?weekends=on`,
-  );
-  const yourself = await request(
-    manager,
-    `${teammateTimesheetPath(teammate.id)}/month/${month}?teammate=${manager.id}`,
-  );
-  expect(yourself.headers.get("location")).toBe(`/timesheet/month/${month}`);
-  const ownId = await request(manager, `${teammateTimesheetPath(manager.id)}/month/${month}`);
-  expect(ownId.headers.get("location")).toBe(`/timesheet/month/${month}`);
+  expect(picked.headers.get("location")).toBe(monthWithQueryOf(teammate.id, month, "?weekends=on"));
+  const back = await request(manager, `${monthOf(teammate)}?teammate=${manager.id}`);
+  expect(back.headers.get("location")).toBe(monthOf(manager));
 });
 
 test("only managers of the teammate's organization open or change their timesheet", async () => {
-  const kari = teammateTimesheetPath(teammate.id);
-  expect((await request(otherManager, `${kari}/month/${month}`)).status).toBe(403);
-  expect((await logHours(otherManager, kari)).status).toBe(403);
-  const henrik = teammateTimesheetPath(manager.id);
-  expect((await request(teammate, `${henrik}/month/${month}`)).status).toBe(403);
-  expect((await logHours(teammate, henrik)).status).toBe(403);
+  expect((await request(otherManager, monthOf(teammate))).status).toBe(403);
+  expect((await logHours(otherManager, teammate)).status).toBe(403);
+  expect((await request(teammate, monthOf(manager))).status).toBe(403);
+  expect((await logHours(teammate, manager)).status).toBe(403);
+  expect((await request(manager, monthWithQueryOf(999999, month, ""))).status).toBe(404);
   expect(await loggedBy()).toEqual([]);
 
-  expect(await (await request(manager, `/timesheet/month/${month}`)).text()).toContain("Teammate");
-  expect(await (await request(teammate, `/timesheet/month/${month}`)).text()).not.toContain(
-    "Teammate",
-  );
+  expect(await (await request(manager, monthOf(manager))).text()).toContain("Teammate");
+  expect(await (await request(teammate, monthOf(teammate))).text()).not.toContain("Teammate");
 });

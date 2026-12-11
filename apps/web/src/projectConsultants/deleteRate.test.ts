@@ -17,6 +17,7 @@ import { database } from "../framework/database";
 import { postForm, requestAsUser, type UserRow } from "../testing/loggedInUser";
 import { onlyRow, organizationIdBySlug } from "../testing/rows";
 import { timesheet } from "../timesheet/timesheet.routes";
+import { cellsActionOf } from "../timesheet/timesheet.url";
 import { projectConsultants } from "./projectConsultants.routes";
 import { addRateAndReprice } from "./repricing.data";
 
@@ -75,7 +76,7 @@ async function logHoursAtFutureRate(user: UserRow) {
   const logged = await requestAsUser(
     user,
     (app) => app.route("/timesheet", timesheet),
-    `/timesheet/month/${day.toPlainYearMonth().toString()}/cells`,
+    cellsActionOf(user.id, day.toPlainYearMonth(), ""),
     postForm({ taskId: String(taskId), date: day.toString(), hours: "7,5" }),
   );
   expect(logged.status).toBe(303);

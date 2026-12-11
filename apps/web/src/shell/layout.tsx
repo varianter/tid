@@ -51,7 +51,12 @@ function navigationFor(user: User | undefined): NavigationSection[] {
   const sections: NavigationSection[] = [
     {
       links: [
-        { section: "/timesheet", href: monthPath(month, false), label: "Timesheet", icon: "table" },
+        {
+          section: "/timesheet",
+          href: user && monthPath(user.id, month, false),
+          label: "Timesheet",
+          icon: "table",
+        },
         {
           section: "/reports",
           href: organization && reportUrl.path({ organization, month, tab: "overview" }),

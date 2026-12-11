@@ -19,8 +19,5 @@ export const showBillableAssignments = async (
       httpOnly: true,
     });
   else deleteCookie(c, hideBillableAssignmentsCookie, { path: "/" });
-  return c.redirect(
-    monthWithQueryOf(c.get("timesheetPath"), month, new URL(c.req.url).search),
-    303,
-  );
+  return c.redirect(monthWithQueryOf(c.get("owner").id, month, new URL(c.req.url).search), 303);
 };

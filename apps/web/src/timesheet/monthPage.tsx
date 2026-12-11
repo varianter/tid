@@ -11,7 +11,7 @@ import { yearsAround } from "../framework/periodNavigation";
 import { CellShortcuts } from "./cellShortcuts";
 import { ShowBillableAssignmentsForm } from "./showBillableAssignments.form";
 import { type Teammate, TeammateSelect } from "./teammateSelect";
-import { cellActionOf, cellsActionOf, monthPath, ownTimesheetPath } from "./timesheet.url";
+import { cellActionOf, cellsActionOf, monthPath } from "./timesheet.url";
 import { type MonthError, TimesheetGrid, type TimesheetGridProps } from "./timesheetGrid";
 
 type Timesheet = Pick<TimesheetGridProps, "tasks" | "entries" | "assignedTaskIds"> & {
@@ -22,7 +22,7 @@ type Timesheet = Pick<TimesheetGridProps, "tasks" | "entries" | "assignedTaskIds
 export function MonthPage({
   month,
   owner,
-  timesheetPath,
+  isOwn,
   teammates,
   search,
   timesheet: { tasks, entries, assignedTaskIds, locked },
@@ -32,8 +32,8 @@ export function MonthPage({
   month: Temporal.PlainYearMonth;
   /** Whose timesheet it is. */
   owner: User;
-  /** The path the owner's timesheet lives under. */
-  timesheetPath: string;
+  /** Whether the viewer is the owner, rather than a manager registering their hours. */
+  isOwn: boolean;
   /** Whose timesheets the viewer may switch to, if they may switch at all. */
   teammates?: { viewerId: number; people: Teammate[] };
   /** The page's query string, kept by its links and forms. */
@@ -52,7 +52,7 @@ export function MonthPage({
   return (
     <PageSearch.Provider value={query}>
       <Page
-        title={timesheetPath === ownTimesheetPath ? "Timesheet" : `Timesheet for ${owner.name}`}
+        title={isOwn ? "Timesheet" : `Timesheet for ${owner.name}`}
         switcher={
           teammates && (
             <TeammateSelect
@@ -64,13 +64,11 @@ export function MonthPage({
         }
         period={
           <PeriodNavigation
-            previousHref={monthPath(month.subtract({ months: 1 }), showWeekends, timesheetPath)}
-            nextHref={monthPath(month.add({ months: 1 }), showWeekends, timesheetPath)}
+            previousHref={monthPath(owner.id, month.subtract({ months: 1 }), showWeekends)}
+            nextHref={monthPath(owner.id, month.add({ months: 1 }), showWeekends)}
             previousLabel="Previous month"
             nextLabel="Next month"
-            years={yearsAround(month, (change) =>
-              monthPath(change.month, showWeekends, timesheetPath),
-            )}
+            years={yearsAround(month, (change) => monthPath(owner.id, change.month, showWeekends))}
           >
             {formatMonth(month)}
           </PeriodNavigation>
@@ -87,7 +85,7 @@ export function MonthPage({
               </FilterForm>
               <ShowBillableAssignmentsForm
                 month={month}
-                timesheetPath={timesheetPath}
+                ownerId={owner.id}
                 search={search}
                 shown={showBillableAssignments}
               />
@@ -103,7 +101,7 @@ export function MonthPage({
           <timesheet-conductor
             class="-mr-s-m"
             style="--sheet-bleed: var(--spacing-s-m)"
-            cell-action={cellActionOf(timesheetPath, month, search)}
+            cell-action={cellActionOf(owner.id, month, search)}
             full-day-minutes={fullDayMinutes}
             today={todayInOslo().toString()}
           >
@@ -113,7 +111,7 @@ export function MonthPage({
               expectedMinutes={capacityMinutes(month, country, fullDayMinutes, owner.lastDay)}
               tasks={tasks}
               entries={entries}
-              cellsAction={cellsActionOf(timesheetPath, month, search)}
+              cellsAction={cellsActionOf(owner.id, month, search)}
               addedTaskIds={query.getAll("add").map(Number)}
               assignedTaskIds={assignedTaskIds}
               error={error}
