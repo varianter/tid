@@ -12,13 +12,27 @@ type PageProps = PropsWithChildren<{
   back?: { href: string; label: string };
   /** Links to forms. Filters sit with the data they narrow. */
   actions?: (Action | false)[];
+  /**
+   * Chooses whose page it is, like a manager picking a teammate's timesheet. Sits beside `actions`,
+   * marked `data-page-switcher` so the app's shell can move it on narrow screens.
+   */
+  switcher?: Child;
   /** The month or year everything on the page shows, such as a `PeriodNavigation`. */
   period?: Child;
   /** How the page is shown when it's opened in a layer. Without one, `@tid/via` shows a drawer. */
   layer?: PopoverType;
 }>;
 
-export function Page({ title, description, back, actions, period, layer, children }: PageProps) {
+export function Page({
+  title,
+  description,
+  back,
+  actions,
+  switcher,
+  period,
+  layer,
+  children,
+}: PageProps) {
   const heading = (
     <div class="stack-v gap-3xs">
       <h1 class="fs-xl fw-bold">{title}</h1>
@@ -42,7 +56,12 @@ export function Page({ title, description, back, actions, period, layer, childre
         )}
         <div class="stack-h items-end gap-m">
           {heading}
-          {actions && <Actions actions={actions} class="ml-auto" />}
+          {(switcher || actions) && (
+            <div class="stack-h items-center gap-s ml-auto">
+              {switcher && <div data-page-switcher>{switcher}</div>}
+              {actions && <Actions actions={actions} />}
+            </div>
+          )}
         </div>
         {period && <div class="stack-h wrap items-center gap-m ">{period}</div>}
       </header>

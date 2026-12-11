@@ -147,6 +147,15 @@ export function Layout({ currentPath, user, logoutUrl, flash, scriptSrcs, childr
               }
               .menu-toggle { display: none; }
             }
+            /* The menu button takes the top row on narrow screens, which leaves room beside it for
+               the page's switcher, rather than under a title that fills the width. */
+            @media (max-width: 899.98px) {
+              [data-page-switcher] {
+                position: absolute;
+                top: var(--spacing-s);
+                right: var(--spacing-s);
+              }
+            }
             /* The toast's popover spans the full width so the toast can be centred. Clicks on the
                empty space beside the toast go through to the page underneath. */
             #flash-message {
@@ -295,7 +304,7 @@ export function Layout({ currentPath, user, logoutUrl, flash, scriptSrcs, childr
           </nav>
         </Popover>
 
-        <div class="b-l b-t bc-subtle br-bl-none br-br-none br-l br-tr-none flex-1 mt-2xs py-0 surface-base w-min-0">
+        <div class="b-l b-t bc-subtle br-bl-none br-br-none br-l br-tr-none flex-1 mt-2xs pos-relative py-0 surface-base w-min-0">
           <button
             type="button"
             data-size="small"

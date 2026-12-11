@@ -4,10 +4,12 @@ import { billableAssignmentsActionOf } from "./timesheet.url";
 /** Submits on change and returns to the same month, so it reads like the filters beside it. */
 export function ShowBillableAssignmentsForm({
   month,
+  timesheetPath,
   search,
   shown,
 }: {
   month: Temporal.PlainYearMonth;
+  timesheetPath: string;
   search: string;
   shown: boolean;
 }) {
@@ -15,7 +17,7 @@ export function ShowBillableAssignmentsForm({
     <auto-submit>
       <form
         method="post"
-        action={billableAssignmentsActionOf(month, search)}
+        action={billableAssignmentsActionOf(timesheetPath, month, search)}
         class="stack-v flex-nowrap gap-3xs"
       >
         <Label for="billable-assignments" class="stack-h items-center gap-2xs">

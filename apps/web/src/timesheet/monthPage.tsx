@@ -10,7 +10,8 @@ import { Filtered, FilterForm, PageSearch } from "../framework/filter";
 import { yearsAround } from "../framework/periodNavigation";
 import { CellShortcuts } from "./cellShortcuts";
 import { ShowBillableAssignmentsForm } from "./showBillableAssignments.form";
-import { cellsActionOf, monthPath } from "./timesheet.url";
+import { type Teammate, TeammateSelect } from "./teammateSelect";
+import { cellActionOf, cellsActionOf, monthPath, ownTimesheetPath } from "./timesheet.url";
 import { type MonthError, TimesheetGrid, type TimesheetGridProps } from "./timesheetGrid";
 
 type Timesheet = Pick<TimesheetGridProps, "tasks" | "entries" | "assignedTaskIds"> & {
@@ -20,14 +21,21 @@ type Timesheet = Pick<TimesheetGridProps, "tasks" | "entries" | "assignedTaskIds
 /** The month as the page's query asks for it, with one cell showing an error if a save failed. */
 export function MonthPage({
   month,
-  user,
+  owner,
+  timesheetPath,
+  teammates,
   search,
   timesheet: { tasks, entries, assignedTaskIds, locked },
   showBillableAssignments,
   error,
 }: {
   month: Temporal.PlainYearMonth;
-  user: User;
+  /** Whose timesheet it is. */
+  owner: User;
+  /** The path the owner's timesheet lives under. */
+  timesheetPath: string;
+  /** Whose timesheets the viewer may switch to, if they may switch at all. */
+  teammates?: { viewerId: number; people: Teammate[] };
   /** The page's query string, kept by its links and forms. */
   search: string;
   showBillableAssignments: boolean;
@@ -40,18 +48,29 @@ export function MonthPage({
   const days = daysOf(month).filter(
     (day) => showWeekends || !isWeekend(day) || entries.some((entry) => entry.spentOn.equals(day)),
   );
-  const { country, fullDayMinutes } = user.organization;
+  const { country, fullDayMinutes } = owner.organization;
   return (
     <PageSearch.Provider value={query}>
       <Page
-        title="Timesheet"
+        title={timesheetPath === ownTimesheetPath ? "Timesheet" : `Timesheet for ${owner.name}`}
+        switcher={
+          teammates && (
+            <TeammateSelect
+              teammates={teammates.people}
+              viewerId={teammates.viewerId}
+              selected={owner.id}
+            />
+          )
+        }
         period={
           <PeriodNavigation
-            previousHref={monthPath(month.subtract({ months: 1 }), showWeekends)}
-            nextHref={monthPath(month.add({ months: 1 }), showWeekends)}
+            previousHref={monthPath(month.subtract({ months: 1 }), showWeekends, timesheetPath)}
+            nextHref={monthPath(month.add({ months: 1 }), showWeekends, timesheetPath)}
             previousLabel="Previous month"
             nextLabel="Next month"
-            years={yearsAround(month, (change) => monthPath(change.month, showWeekends))}
+            years={yearsAround(month, (change) =>
+              monthPath(change.month, showWeekends, timesheetPath),
+            )}
           >
             {formatMonth(month)}
           </PeriodNavigation>
@@ -68,6 +87,7 @@ export function MonthPage({
               </FilterForm>
               <ShowBillableAssignmentsForm
                 month={month}
+                timesheetPath={timesheetPath}
                 search={search}
                 shown={showBillableAssignments}
               />
@@ -83,17 +103,17 @@ export function MonthPage({
           <timesheet-conductor
             class="-mr-s-m"
             style="--sheet-bleed: var(--spacing-s-m)"
-            cell-action={`/timesheet/month/${month}/cell${search}`}
+            cell-action={cellActionOf(timesheetPath, month, search)}
             full-day-minutes={fullDayMinutes}
             today={todayInOslo().toString()}
           >
             <TimesheetGrid
               days={days}
               calendar={calendarFor(country)}
-              expectedMinutes={capacityMinutes(month, country, fullDayMinutes, user.lastDay)}
+              expectedMinutes={capacityMinutes(month, country, fullDayMinutes, owner.lastDay)}
               tasks={tasks}
               entries={entries}
-              cellsAction={cellsActionOf(month, search)}
+              cellsAction={cellsActionOf(timesheetPath, month, search)}
               addedTaskIds={query.getAll("add").map(Number)}
               assignedTaskIds={assignedTaskIds}
               error={error}
