@@ -3,8 +3,7 @@ import { todayInOslo } from "@tid/calendar/osloClock";
 import type { Country } from "@tid/calendar/publicHolidays";
 import { projects, tasks, timeEntries, users } from "@tid/db/schema";
 import { and, eq, gte, isNull, or, sql } from "drizzle-orm";
-import { capacityMinutes, fixedMinutesIn } from "../domain/capacity/capacity";
-import { loadFixedMonthlyHours } from "../domain/capacity/fixedMonthlyHours.data";
+import { capacityMinutes } from "../domain/capacity/capacity";
 import { database } from "../framework/database";
 import { inMonth } from "../framework/monthCondition";
 
@@ -13,9 +12,8 @@ export type ConsultantHours = {
   name: string;
   minutes: number;
   billableMinutes: number;
-  expectedMinutes: number;
-  /** Whether a manager fixed the consultant's hours this month, rather than the calendar. */
-  hasFixedHours: boolean;
+  /** Null for someone with no expected hours, who is never missing any. */
+  expectedMinutes: number | null;
   missingMinutes: number;
 };
 
@@ -37,6 +35,7 @@ export async function loadConsultantHours(
       id: users.id,
       name: users.name,
       lastDay: users.lastDay,
+      fullDaysExpected: users.fullDaysExpected,
       minutes: sql`coalesce(sum(${timeEntries.minutes}), 0)`.mapWith(Number),
       billableMinutes:
         sql`coalesce(sum(${timeEntries.minutes}) filter (where ${projects.billing} <> 'non_billable'), 0)`.mapWith(
@@ -55,10 +54,8 @@ export async function loadConsultantHours(
     )
     .groupBy(users.id)
     .orderBy(users.name);
-  const fixedHoursByUser = await loadFixedMonthlyHours(consultants.map(({ id }) => id));
 
   return consultants.map((consultant) => {
-    const fixedHours = fixedHoursByUser.get(consultant.id) ?? [];
     const until = [consultant.lastDay, dueUntil]
       .filter((day) => day !== null)
       .sort(Temporal.PlainDate.compare)[0];
@@ -66,8 +63,7 @@ export async function loadConsultantHours(
       month,
       organization.country,
       organization.fullDayMinutes,
-      until,
-      fixedHours,
+      { fullDaysExpected: consultant.fullDaysExpected, until },
     );
     return {
       id: consultant.id,
@@ -75,8 +71,7 @@ export async function loadConsultantHours(
       minutes: consultant.minutes,
       billableMinutes: consultant.billableMinutes,
       expectedMinutes,
-      hasFixedHours: fixedMinutesIn(fixedHours, month) !== null,
-      missingMinutes: Math.max(expectedMinutes - consultant.minutes, 0),
+      missingMinutes: Math.max((expectedMinutes ?? 0) - consultant.minutes, 0),
     };
   });
 }

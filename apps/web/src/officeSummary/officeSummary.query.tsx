@@ -16,7 +16,6 @@ import {
 } from "@tid/ui";
 import { between, eq, sql } from "drizzle-orm";
 import { formatAmounts } from "../domain/amount/amount";
-import { loadFixedMonthlyHours } from "../domain/capacity/fixedMonthlyHours.data";
 import { database } from "../framework/database";
 import { yearsAround, yearsNear } from "../framework/periodNavigation";
 import { type QueryProps, queryPage } from "../framework/queryPage";
@@ -54,6 +53,7 @@ async function loadLoggedTime(period: Period): Promise<LoggedTime[]> {
       office: view.accountName,
       userId: users.id,
       lastDay: users.lastDay,
+      fullDaysExpected: users.fullDaysExpected,
       month,
       currency: projects.currency,
       hours: sql`sum(${view.hours})`.mapWith(Number),
@@ -69,7 +69,7 @@ async function loadLoggedTime(period: Period): Promise<LoggedTime[]> {
     .innerJoin(projects, eq(projects.code, view.projectCode))
     .innerJoin(users, eq(users.email, view.userEmail))
     .where(between(view.spentDate, firstDayOf(first), lastDayOf(last)))
-    .groupBy(view.accountName, users.id, users.lastDay, month, projects.currency);
+    .groupBy(view.accountName, users.id, month, projects.currency);
 }
 
 export const officeSummary = queryPage({
@@ -83,11 +83,8 @@ export const officeSummary = queryPage({
       loadLoggedTime(period),
       loadLoggedTime(shiftPeriod(period, -1)),
     ]);
-    const fixedHoursByUser = await loadFixedMonthlyHours([
-      ...new Set([...logged, ...previouslyLogged].map(({ userId }) => userId)),
-    ]);
-    const current = summarizeOffices(offices, logged, fixedHoursByUser);
-    const previous = summarizeOffices(offices, previouslyLogged, fixedHoursByUser);
+    const current = summarizeOffices(offices, logged);
+    const previous = summarizeOffices(offices, previouslyLogged);
     return {
       billableByMonth: billablePercentByMonth(logged),
       offices: offices.map((office) => ({

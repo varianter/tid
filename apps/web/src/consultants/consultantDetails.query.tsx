@@ -17,8 +17,7 @@ import { attributes } from "@tid/via/attributes";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
-import { capacityMinutes, fixedMinutesIn } from "../domain/capacity/capacity";
-import { loadFixedMonthlyHours } from "../domain/capacity/fixedMonthlyHours.data";
+import { capacityMinutes } from "../domain/capacity/capacity";
 import { managesOrganization } from "../domain/managers/manager";
 import type { UserEnv } from "../domain/users/user";
 import { expectedHoursPath } from "../expectedHours/expectedHours.url";
@@ -47,6 +46,7 @@ export const consultantDetails = queryPage({
         email: users.email,
         firstDay: users.firstDay,
         lastDay: users.lastDay,
+        fullDaysExpected: users.fullDaysExpected,
         orgId: users.orgId,
         organizationSlug: organizations.slug,
         country: organizations.country,
@@ -57,7 +57,6 @@ export const consultantDetails = queryPage({
       .where(eq(users.id, userId));
     if (!user) return c.notFound();
 
-    const fixedHours = (await loadFixedMonthlyHours([user.id])).get(user.id) ?? [];
     const currentBillableProjects =
       (await loadCurrentBillableProjects([user.id], todayInOslo())).get(user.id) ?? [];
 
@@ -100,14 +99,10 @@ export const consultantDetails = queryPage({
       currentBillableProjects,
       minutes: monthTotals?.minutes ?? 0,
       billableMinutes: monthTotals?.billableMinutes ?? 0,
-      monthCapacityMinutes: capacityMinutes(
-        month,
-        user.country,
-        user.fullDayMinutes,
-        user.lastDay,
-        fixedHours,
-      ),
-      hasFixedHours: fixedMinutesIn(fixedHours, month) !== null,
+      monthCapacityMinutes: capacityMinutes(month, user.country, user.fullDayMinutes, {
+        fullDaysExpected: user.fullDaysExpected,
+        until: user.lastDay,
+      }),
       entries,
     };
   },
@@ -122,7 +117,6 @@ function ConsultantDetailsPage({
   minutes,
   billableMinutes,
   monthCapacityMinutes,
-  hasFixedHours,
   entries,
   query: { month },
   href,
@@ -133,6 +127,7 @@ function ConsultantDetailsPage({
     email: string;
     firstDay: Temporal.PlainDate | null;
     lastDay: Temporal.PlainDate | null;
+    fullDaysExpected: boolean;
     organizationSlug: string;
   };
   viewerIsManager: boolean;
@@ -140,8 +135,8 @@ function ConsultantDetailsPage({
   currentBillableProjects: CurrentProject[];
   minutes: number;
   billableMinutes: number;
-  monthCapacityMinutes: number;
-  hasFixedHours: boolean;
+  /** Null for someone with no expected hours. */
+  monthCapacityMinutes: number | null;
   entries: MonthEntry[];
 } & QueryProps<typeof consultantUrl>) {
   return (
@@ -152,12 +147,8 @@ function ConsultantDetailsPage({
           {user.email}
           {user.firstDay && <Badge>First day {formatDate(user.firstDay)}</Badge>}
           {user.lastDay && <Badge>Left Variant {formatDate(user.lastDay)}</Badge>}
+          {!user.fullDaysExpected && <Badge>No expected hours</Badge>}
         </>
-      }
-      back={
-        viewerIsManager
-          ? { href: consultantsPath(user.organizationSlug), label: "Consultants" }
-          : undefined
       }
       actions={[
         canSetExpectedHours && {
@@ -166,6 +157,11 @@ function ConsultantDetailsPage({
           [attributes.layer]: true,
         },
       ]}
+      back={
+        viewerIsManager
+          ? { href: consultantsPath(user.organizationSlug), label: "Consultants" }
+          : undefined
+      }
       period={
         <PeriodNavigation
           previousHref={href({ month: month.subtract({ months: 1 }) })}
@@ -185,7 +181,6 @@ function ConsultantDetailsPage({
               minutes={minutes}
               billableMinutes={billableMinutes}
               capacityMinutes={monthCapacityMinutes}
-              hasFixedHours={hasFixedHours}
             />
             <CurrentProjects
               projects={currentBillableProjects}
@@ -240,25 +235,26 @@ function MonthHours({
   minutes,
   billableMinutes,
   capacityMinutes,
-  hasFixedHours,
 }: {
   minutes: number;
   billableMinutes: number;
-  capacityMinutes: number;
-  hasFixedHours: boolean;
+  capacityMinutes: number | null;
 }) {
   const nonBillableMinutes = minutes - billableMinutes;
   return (
     <StatList orientation="vertical">
-      <Stat
-        label="Logged"
-        value={formatTotalHours(minutes)}
-        share={formatShare(minutes, capacityMinutes)}
-        outOf={`${formatTotalHours(capacityMinutes)}`}
-        note={hasFixedHours ? "Fixed hours a month" : undefined}
-      >
-        <ProgressBar max={capacityMinutes} segments={[{ value: minutes, palette: "purple" }]} />
-      </Stat>
+      {capacityMinutes === null ? (
+        <Stat label="Logged" value={formatTotalHours(minutes)} note="No expected hours" />
+      ) : (
+        <Stat
+          label="Logged"
+          value={formatTotalHours(minutes)}
+          share={formatShare(minutes, capacityMinutes)}
+          outOf={`${formatTotalHours(capacityMinutes)}`}
+        >
+          <ProgressBar max={capacityMinutes} segments={[{ value: minutes, palette: "purple" }]} />
+        </Stat>
+      )}
       <Stat
         label="Billable"
         value={formatTotalHours(billableMinutes)}

@@ -3,7 +3,6 @@ import { formatDate, formatMonth } from "@tid/calendar/dateDisplay";
 import { dayInOslo, todayInOslo } from "@tid/calendar/osloClock";
 import { formatTotalHours } from "@tid/elements/hours";
 import {
-  Badge,
   ColorMode,
   DataGrid,
   EmptyState,
@@ -104,7 +103,7 @@ function ConsultantHoursListPage({
   canChangeLock: boolean;
 } & QueryProps<typeof consultantHoursUrl>) {
   const loggedMinutes = rows.reduce((sum, row) => sum + row.minutes, 0);
-  const expectedMinutes = rows.reduce((sum, row) => sum + row.expectedMinutes, 0);
+  const expectedMinutes = rows.reduce((sum, row) => sum + (row.expectedMinutes ?? 0), 0);
   const billableMinutes = rows.reduce((sum, row) => sum + row.billableMinutes, 0);
   const missingCount = rows.filter((row) => row.missingMinutes > 0).length;
   // Months are usually locked on their last day, once that day's hours are in.
@@ -265,16 +264,17 @@ function ConsultantGroup({
           <span class="stack-h flex-nowrap items-center justify-end gap-xs">
             {formatTotalHours(row.minutes)}
             <span style="width: 6em;">
-              <ProgressBar
-                max={row.expectedMinutes}
-                segments={[{ value: row.minutes, palette: "purple" }]}
-              />
+              {row.expectedMinutes !== null && (
+                <ProgressBar
+                  max={row.expectedMinutes}
+                  segments={[{ value: row.minutes, palette: "purple" }]}
+                />
+              )}
             </span>
           </span>
           {formatShare(row.billableMinutes, row.minutes)}
-          <span class="stack-h flex-nowrap items-center justify-end gap-xs ink-subtle">
-            {row.hasFixedHours && <Badge>Fixed</Badge>}
-            {formatTotalHours(row.expectedMinutes)}
+          <span class="ink-subtle">
+            {row.expectedMinutes === null ? "None" : formatTotalHours(row.expectedMinutes)}
           </span>
           {row.missingMinutes > 0 ? formatTotalHours(row.missingMinutes) : ""}
         </DataGrid.Row>

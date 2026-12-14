@@ -80,6 +80,9 @@ export const users = pgTable(
     // Only set for people registered before their first day.
     firstDay: plainDate(),
     lastDay: plainDate(),
+    // False for someone with no expected hours, like a cleaner who works when needed. Their hours
+    // still count; only what they're measured against goes.
+    fullDaysExpected: boolean().notNull().default(true),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -88,22 +91,6 @@ export const users = pgTable(
     index("users_org_id").on(table.orgId),
     // Lets assignments check that the user belongs to the organization they're assigned through.
     unique().on(table.id, table.orgId),
-  ],
-);
-
-// Someone who works a set number of hours a month, like an internal cleaner, is expected those
-// hours from from_month until the next row. A row without minutes returns them to the calendar.
-export const fixedMonthlyHours = pgTable(
-  "fixed_monthly_hours",
-  {
-    userId: reference().references(() => users.id),
-    fromMonth: plainYearMonth().notNull(),
-    minutes: integer(),
-  },
-  (table) => [
-    primaryKey({ columns: [table.userId, table.fromMonth] }),
-    check("from_month_is_first_day", sql`extract(day from ${table.fromMonth}) = 1`),
-    check("minutes_positive", sql`${table.minutes} > 0`),
   ],
 );
 

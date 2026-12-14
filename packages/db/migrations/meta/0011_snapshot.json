@@ -1,5 +1,5 @@
 {
-  "id": "4cdf7961-0883-45d9-bc00-764fc325b864",
+  "id": "0320c695-4487-4a34-8d31-51d669f478ee",
   "prevId": "7132232b-489f-446e-a93a-d2a4454b006d",
   "version": "7",
   "dialect": "postgresql",
@@ -214,68 +214,6 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.fixed_monthly_hours": {
-      "name": "fixed_monthly_hours",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "from_month": {
-          "name": "from_month",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "minutes": {
-          "name": "minutes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "fixed_monthly_hours_user_id_users_id_fk": {
-          "name": "fixed_monthly_hours_user_id_users_id_fk",
-          "tableFrom": "fixed_monthly_hours",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "fixed_monthly_hours_user_id_from_month_pk": {
-          "name": "fixed_monthly_hours_user_id_from_month_pk",
-          "columns": [
-            "user_id",
-            "from_month"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "from_month_is_first_day": {
-          "name": "from_month_is_first_day",
-          "value": "extract(day from \"fixed_monthly_hours\".\"from_month\") = 1"
-        },
-        "minutes_positive": {
-          "name": "minutes_positive",
-          "value": "\"fixed_monthly_hours\".\"minutes\" > 0"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.month_locks": {
@@ -1235,6 +1173,13 @@
           "type": "date",
           "primaryKey": false,
           "notNull": false
+        },
+        "full_days_expected": {
+          "name": "full_days_expected",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
         },
         "created_at": {
           "name": "created_at",

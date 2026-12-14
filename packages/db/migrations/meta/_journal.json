@@ -82,8 +82,8 @@
     {
       "idx": 11,
       "version": "7",
-      "when": 1796130972186,
-      "tag": "0011_fixed_monthly_hours",
+      "when": 1797236377957,
+      "tag": "0011_full_days_expected",
       "breakpoints": true
     }
   ]

@@ -1,12 +1,9 @@
 import { beforeEach, expect, test } from "bun:test";
 import { firstDayOf } from "@tid/calendar/calendarMonth";
-import { formatMonth } from "@tid/calendar/dateDisplay";
 import { thisMonthInOslo } from "@tid/calendar/osloClock";
 import { rebuildDatabase } from "@tid/db/client";
 import {
   clients,
-  fixedMonthlyHours,
-  monthLocks,
   projectOrganizations,
   projects,
   tasks,
@@ -14,7 +11,7 @@ import {
   userRoles,
   users,
 } from "@tid/db/schema";
-import { formatTotalHours } from "@tid/elements/hours";
+import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { consultants } from "../consultants/consultants.routes";
 import { consultantPath } from "../consultants/consultants.url";
@@ -46,18 +43,18 @@ const mount = (app: Hono<UserEnv>) =>
 const pageText = async (user: UserRow, path: string) =>
   (await requestAsUser(user, mount, path)).text();
 
-const setExpectedHours = (fields: Record<string, string>, as = manager) =>
-  requestAsUser(as, mount, expectedHoursPath(cleaner.id), postForm(fields));
+const setExpectedHours = (expectedHours: string, as = manager) =>
+  requestAsUser(as, mount, expectedHoursPath(cleaner.id), postForm({ expectedHours }));
 
-const fixedFrom = (month: Temporal.PlainYearMonth, hours: string) =>
-  setExpectedHours({ expectedHours: "fixed", hours, fromMonth: month.toString() });
+const storedFlag = async () =>
+  onlyRow(
+    await database
+      .select({ fullDaysExpected: users.fullDaysExpected })
+      .from(users)
+      .where(eq(users.id, cleaner.id)),
+  ).fullDaysExpected;
 
-const storedHours = async () =>
-  (await database.select().from(fixedMonthlyHours))
-    .map(({ fromMonth, minutes }) => ({ fromMonth: fromMonth.toString(), minutes }))
-    .sort((a, b) => a.fromMonth.localeCompare(b.fromMonth));
-
-/** An hour of cleaning next month, so the timesheet has a row and shows what's expected. */
+/** An hour of cleaning next month, so the timesheet has a row and shows the month's hours. */
 async function logAnHourOfCleaning() {
   const client = onlyRow(await database.insert(clients).values({ name: "Variant" }).returning());
   const project = onlyRow(
@@ -94,73 +91,40 @@ beforeEach(async () => {
   ]);
 });
 
-test("a manager fixes a consultant's hours a month, which the timesheet, consultant page and month close expect", async () => {
-  const response = await fixedFrom(nextMonth, "40");
-  expect(response.headers.get("location")).toBe(consultantPath(cleaner.id, nextMonth));
+test("someone without expected hours is never missing any, on any page", async () => {
+  expect(await storedFlag()).toBe(true);
+  const response = await setExpectedHours("none");
+  expect(response.headers.get("location")).toBe(consultantPath(cleaner.id));
   expect(await flashLeftBy(response)).toEqual({ title: "Changes saved" });
-  expect(await storedHours()).toEqual([{ fromMonth: nextMonth.toString(), minutes: 40 * 60 }]);
+  expect(await storedFlag()).toBe(false);
 
-  const fortyHours = formatTotalHours(40 * 60);
   const consultantPage = await pageText(manager, consultantPath(cleaner.id, nextMonth));
-  expect(consultantPage).toContain(fortyHours);
-  expect(consultantPage).toContain("Fixed hours a month");
+  expect(consultantPage).toContain("No expected hours");
 
   const monthClosePage = await pageText(
     manager,
     consultantHoursUrl.path({ month: nextMonth, organization: "oslo" }),
   );
-  expect(monthClosePage).toContain("Fixed</span>");
-  expect(monthClosePage).toContain(fortyHours);
+  expect(monthClosePage).toContain(">None<");
+  expect(monthClosePage).toContain("Still lacks hours from 1 consultant");
 
   await logAnHourOfCleaning();
   const timesheetPage = await pageText(cleaner, `/timesheet/month/${nextMonth}`);
-  expect(timesheetPage).toContain(`data-expected-minutes="${40 * 60}"`);
+  expect(timesheetPage).not.toContain("data-overtime");
+  expect(timesheetPage).not.toContain(">Expected<");
 });
 
-test("a change replaces later ones, and a month can go back to the calendar", async () => {
-  await fixedFrom(nextMonth, "40");
-  await setExpectedHours({
-    expectedHours: "calendar",
-    hours: "",
-    fromMonth: nextMonth.add({ months: 2 }).toString(),
-  });
-  const form = await pageText(manager, expectedHoursPath(cleaner.id));
-  expect(form).toContain(`From ${formatMonth(nextMonth)}: ${formatTotalHours(40 * 60)} a month`);
-  expect(form).toContain(
-    `From ${formatMonth(nextMonth.add({ months: 2 }))}: ${formatTotalHours(450)} each workday`,
-  );
-
-  await fixedFrom(nextMonth.add({ months: 1 }), "37,5");
-  expect(await storedHours()).toEqual([
-    { fromMonth: nextMonth.toString(), minutes: 40 * 60 },
-    { fromMonth: nextMonth.add({ months: 1 }).toString(), minutes: 37.5 * 60 },
-  ]);
-});
-
-test("expected hours can't change in or before a locked month", async () => {
-  await database
-    .insert(monthLocks)
-    .values({ orgId: manager.orgId, month: nextMonth, lockedBy: manager.id });
-  const response = await fixedFrom(thisMonthInOslo(), "40");
-  expect(response.status).toBe(422);
-  expect(await response.text()).toContain(`${formatMonth(nextMonth)} is locked`);
-  expect(await storedHours()).toEqual([]);
-});
-
-test("fixed hours need a number of hours", async () => {
-  const blank = await fixedFrom(nextMonth, "");
-  expect(blank.status).toBe(422);
-  expect(await blank.text()).toContain("Enter the hours they work a month");
-  const words = await fixedFrom(nextMonth, "forty");
-  expect(await words.text()).toContain("Enter hours, like 40 or 37,5");
-  expect(await storedHours()).toEqual([]);
+test("full days can be expected again", async () => {
+  await setExpectedHours("none");
+  await setExpectedHours("fullDays");
+  expect(await storedFlag()).toBe(true);
+  expect(await pageText(manager, consultantPath(cleaner.id))).not.toContain("No expected hours");
 });
 
 test("only the consultant's own managers may set their expected hours", async () => {
-  expect((await requestAsUser(otherManager, mount, expectedHoursPath(cleaner.id))).status).toBe(
-    403,
-  );
-  expect((await requestAsUser(cleaner, mount, expectedHoursPath(cleaner.id))).status).toBe(403);
+  expect((await setExpectedHours("none", otherManager)).status).toBe(403);
+  expect((await setExpectedHours("none", cleaner)).status).toBe(403);
+  expect(await storedFlag()).toBe(true);
   expect(await pageText(manager, consultantPath(cleaner.id))).toContain(
     expectedHoursPath(cleaner.id),
   );

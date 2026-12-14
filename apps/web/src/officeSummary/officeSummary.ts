@@ -1,6 +1,6 @@
 import type { Country } from "@tid/calendar/publicHolidays";
 import { type Amounts, addAmounts } from "../domain/amount/amount";
-import { capacityMinutes, type FixedMonthlyHours } from "../domain/capacity/capacity";
+import { capacityMinutes } from "../domain/capacity/capacity";
 
 type Office = { legalName: string; country: Country; fullDayMinutes: number };
 
@@ -9,6 +9,7 @@ export type LoggedTime = {
   office: string;
   userId: number;
   lastDay: Temporal.PlainDate | null;
+  fullDaysExpected: boolean;
   month: Temporal.PlainYearMonth;
   currency: string | null;
   hours: number;
@@ -42,13 +43,8 @@ const empty = (): OfficeTotals => ({
 /**
  * Totals per office, keyed by legal name. Consultants are those who logged time, and capacity is
  * theirs in the months they logged it, since users have no start date to tell who was employed.
- * Capacity counts the fixed hours in `fixedHoursByUser` where a manager set any.
  */
-export function summarizeOffices(
-  offices: Office[],
-  logged: LoggedTime[],
-  fixedHoursByUser = new Map<number, FixedMonthlyHours[]>(),
-) {
+export function summarizeOffices(offices: Office[], logged: LoggedTime[]) {
   const totals = new Map(offices.map((office) => [office.legalName, empty()]));
   const officeByName = new Map(offices.map((office) => [office.legalName, office]));
   const consultants = new Map<string, Set<number>>();
@@ -72,13 +68,10 @@ export function summarizeOffices(
     if (!consultantMonths.has(consultantMonth)) {
       consultantMonths.add(consultantMonth);
       sum.capacityHours +=
-        capacityMinutes(
-          time.month,
-          office.country,
-          office.fullDayMinutes,
-          time.lastDay,
-          fixedHoursByUser.get(time.userId),
-        ) / 60;
+        (capacityMinutes(time.month, office.country, office.fullDayMinutes, {
+          fullDaysExpected: time.fullDaysExpected,
+          until: time.lastDay,
+        }) ?? 0) / 60;
     }
   }
   for (const [name, people] of consultants) {
