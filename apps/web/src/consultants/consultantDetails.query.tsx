@@ -13,11 +13,14 @@ import {
   Stat,
   StatList,
 } from "@tid/ui";
+import { attributes } from "@tid/via/attributes";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { capacityMinutes } from "../domain/capacity/capacity";
+import { managesOrganization } from "../domain/managers/manager";
 import type { UserEnv } from "../domain/users/user";
+import { expectedHoursPath } from "../expectedHours/expectedHours.url";
 import { database } from "../framework/database";
 import { inMonth } from "../framework/monthCondition";
 import { yearsAround } from "../framework/periodNavigation";
@@ -43,6 +46,8 @@ export const consultantDetails = queryPage({
         email: users.email,
         firstDay: users.firstDay,
         lastDay: users.lastDay,
+        fullDaysExpected: users.fullDaysExpected,
+        orgId: users.orgId,
         organizationSlug: organizations.slug,
         country: organizations.country,
         fullDayMinutes: organizations.fullDayMinutes,
@@ -90,10 +95,14 @@ export const consultantDetails = queryPage({
     return {
       user,
       viewerIsManager: viewer.isManager,
+      canSetExpectedHours: managesOrganization(viewer, user.orgId),
       currentBillableProjects,
       minutes: monthTotals?.minutes ?? 0,
       billableMinutes: monthTotals?.billableMinutes ?? 0,
-      monthCapacityMinutes: capacityMinutes(month, user.country, user.fullDayMinutes, user.lastDay),
+      monthCapacityMinutes: capacityMinutes(month, user.country, user.fullDayMinutes, {
+        fullDaysExpected: user.fullDaysExpected,
+        until: user.lastDay,
+      }),
       entries,
     };
   },
@@ -103,6 +112,7 @@ export const consultantDetails = queryPage({
 function ConsultantDetailsPage({
   user,
   viewerIsManager,
+  canSetExpectedHours,
   currentBillableProjects,
   minutes,
   billableMinutes,
@@ -112,17 +122,21 @@ function ConsultantDetailsPage({
   href,
 }: {
   user: {
+    id: number;
     name: string;
     email: string;
     firstDay: Temporal.PlainDate | null;
     lastDay: Temporal.PlainDate | null;
+    fullDaysExpected: boolean;
     organizationSlug: string;
   };
   viewerIsManager: boolean;
+  canSetExpectedHours: boolean;
   currentBillableProjects: CurrentProject[];
   minutes: number;
   billableMinutes: number;
-  monthCapacityMinutes: number;
+  /** Null for someone with no expected hours. */
+  monthCapacityMinutes: number | null;
   entries: MonthEntry[];
 } & QueryProps<typeof consultantUrl>) {
   return (
@@ -133,8 +147,16 @@ function ConsultantDetailsPage({
           {user.email}
           {user.firstDay && <Badge>First day {formatDate(user.firstDay)}</Badge>}
           {user.lastDay && <Badge>Left Variant {formatDate(user.lastDay)}</Badge>}
+          {!user.fullDaysExpected && <Badge>No expected hours</Badge>}
         </>
       }
+      actions={[
+        canSetExpectedHours && {
+          label: "Expected hours",
+          href: expectedHoursPath(user.id),
+          [attributes.layer]: true,
+        },
+      ]}
       back={
         viewerIsManager
           ? { href: consultantsPath(user.organizationSlug), label: "Consultants" }
@@ -216,19 +238,23 @@ function MonthHours({
 }: {
   minutes: number;
   billableMinutes: number;
-  capacityMinutes: number;
+  capacityMinutes: number | null;
 }) {
   const nonBillableMinutes = minutes - billableMinutes;
   return (
     <StatList orientation="vertical">
-      <Stat
-        label="Logged"
-        value={formatTotalHours(minutes)}
-        share={formatShare(minutes, capacityMinutes)}
-        outOf={`${formatTotalHours(capacityMinutes)}`}
-      >
-        <ProgressBar max={capacityMinutes} segments={[{ value: minutes, palette: "purple" }]} />
-      </Stat>
+      {capacityMinutes === null ? (
+        <Stat label="Logged" value={formatTotalHours(minutes)} note="No expected hours" />
+      ) : (
+        <Stat
+          label="Logged"
+          value={formatTotalHours(minutes)}
+          share={formatShare(minutes, capacityMinutes)}
+          outOf={`${formatTotalHours(capacityMinutes)}`}
+        >
+          <ProgressBar max={capacityMinutes} segments={[{ value: minutes, palette: "purple" }]} />
+        </Stat>
+      )}
       <Stat
         label="Billable"
         value={formatTotalHours(billableMinutes)}

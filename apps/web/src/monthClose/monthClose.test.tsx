@@ -75,12 +75,10 @@ async function loadTrondheim() {
 test("the current month expects hours only up to today", async () => {
   const organization = await loadTrondheim();
   const month = thisMonthInOslo();
-  const dueSoFar = capacityMinutes(
-    month,
-    organization.country,
-    organization.fullDayMinutes,
-    todayInOslo(),
-  );
+  const dueSoFar = capacityMinutes(month, organization.country, organization.fullDayMinutes, {
+    fullDaysExpected: true,
+    until: todayInOslo(),
+  });
 
   const consultants = await loadConsultantHours(organization, month);
 
@@ -97,8 +95,8 @@ test("a future month expects the full month's hours", async () => {
 
   expect(consultants).toHaveLength(2);
   for (const consultant of consultants) {
-    expect(consultant.expectedMinutes).toBeGreaterThan(0);
-    expect(consultant.missingMinutes).toBe(consultant.expectedMinutes);
+    expect(consultant.expectedMinutes ?? 0).toBeGreaterThan(0);
+    expect(consultant.missingMinutes).toBe(consultant.expectedMinutes ?? 0);
   }
 });
 

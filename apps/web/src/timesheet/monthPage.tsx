@@ -90,7 +90,10 @@ export function MonthPage({
             <TimesheetGrid
               days={days}
               calendar={calendarFor(country)}
-              expectedMinutes={capacityMinutes(month, country, fullDayMinutes, user.lastDay)}
+              expectedMinutes={capacityMinutes(month, country, fullDayMinutes, {
+                fullDaysExpected: user.fullDaysExpected,
+                until: user.lastDay,
+              })}
               tasks={tasks}
               entries={entries}
               cellsAction={cellsActionOf(month, search)}

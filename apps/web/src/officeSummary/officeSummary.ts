@@ -9,6 +9,7 @@ export type LoggedTime = {
   office: string;
   userId: number;
   lastDay: Temporal.PlainDate | null;
+  fullDaysExpected: boolean;
   month: Temporal.PlainYearMonth;
   currency: string | null;
   hours: number;
@@ -67,7 +68,10 @@ export function summarizeOffices(offices: Office[], logged: LoggedTime[]) {
     if (!consultantMonths.has(consultantMonth)) {
       consultantMonths.add(consultantMonth);
       sum.capacityHours +=
-        capacityMinutes(time.month, office.country, office.fullDayMinutes, time.lastDay) / 60;
+        (capacityMinutes(time.month, office.country, office.fullDayMinutes, {
+          fullDaysExpected: time.fullDaysExpected,
+          until: time.lastDay,
+        }) ?? 0) / 60;
     }
   }
   for (const [name, people] of consultants) {

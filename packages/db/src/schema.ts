@@ -80,6 +80,9 @@ export const users = pgTable(
     // Only set for people registered before their first day.
     firstDay: plainDate(),
     lastDay: plainDate(),
+    // False for someone with no expected hours, like a cleaner who works when needed. Their hours
+    // still count; only what they're measured against goes.
+    fullDaysExpected: boolean().notNull().default(true),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

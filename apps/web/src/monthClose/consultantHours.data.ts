@@ -12,7 +12,8 @@ export type ConsultantHours = {
   name: string;
   minutes: number;
   billableMinutes: number;
-  expectedMinutes: number;
+  /** Null for someone with no expected hours, who is never missing any. */
+  expectedMinutes: number | null;
   missingMinutes: number;
 };
 
@@ -34,6 +35,7 @@ export async function loadConsultantHours(
       id: users.id,
       name: users.name,
       lastDay: users.lastDay,
+      fullDaysExpected: users.fullDaysExpected,
       minutes: sql`coalesce(sum(${timeEntries.minutes}), 0)`.mapWith(Number),
       billableMinutes:
         sql`coalesce(sum(${timeEntries.minutes}) filter (where ${projects.billing} <> 'non_billable'), 0)`.mapWith(
@@ -61,7 +63,7 @@ export async function loadConsultantHours(
       month,
       organization.country,
       organization.fullDayMinutes,
-      until,
+      { fullDaysExpected: consultant.fullDaysExpected, until },
     );
     return {
       id: consultant.id,
@@ -69,7 +71,7 @@ export async function loadConsultantHours(
       minutes: consultant.minutes,
       billableMinutes: consultant.billableMinutes,
       expectedMinutes,
-      missingMinutes: Math.max(expectedMinutes - consultant.minutes, 0),
+      missingMinutes: Math.max((expectedMinutes ?? 0) - consultant.minutes, 0),
     };
   });
 }

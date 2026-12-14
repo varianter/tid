@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "full_days_expected" boolean DEFAULT true NOT NULL;

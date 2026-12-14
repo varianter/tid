@@ -5,7 +5,7 @@ import { projectLabel, type Task } from "./loggableTasks";
 type LoggedMinutes = { taskId: number; minutes: number };
 
 /**
- * The month's hours against what the consultant should log, opening into the hours per project
+ * The month's hours against what the consultant should log, if anything, opening into the hours per project
  * in the order of the rows. A dot by each project marks it billable or not, in the colors the
  * consultant report uses for billable and non-billable hours.
  */
@@ -16,7 +16,7 @@ export function LoggedHours({
 }: {
   rows: Task[];
   sumMinutes: (predicate: (entry: LoggedMinutes) => boolean) => number;
-  expectedMinutes: number;
+  expectedMinutes: number | null;
 }) {
   const projects = Map.groupBy(rows, (task) => task.projectId);
   const loggedMinutes = sumMinutes(() => true);
@@ -25,11 +25,13 @@ export function LoggedHours({
       <div class="stack-h flex-nowrap justify-between items-baseline gap-s fs-s t-tabular">
         <span class="ink-subtle">Logged hours</span>
         <span class="stack-h flex-nowrap items-baseline gap-xs">
-          <Overtime loggedMinutes={loggedMinutes} expectedMinutes={expectedMinutes} />
+          {expectedMinutes !== null && (
+            <Overtime loggedMinutes={loggedMinutes} expectedMinutes={expectedMinutes} />
+          )}
           {/* A button, since only a button opens a popover without script. It reads as a link. */}
           <button type="button" class="v-link" popovertarget="logged-hours">
-            <span data-logged-hours>{formatTotalHours(loggedMinutes)}</span> /{" "}
-            {formatTotalHours(expectedMinutes)}
+            <span data-logged-hours>{formatTotalHours(loggedMinutes)}</span>
+            {expectedMinutes !== null && ` / ${formatTotalHours(expectedMinutes)}`}
           </button>
         </span>
       </div>
@@ -61,17 +63,19 @@ export function LoggedHours({
             <span>Total</span>
             <span data-grand-total>{formatHours(loggedMinutes)}</span>
           </div>
-          <div class="stack-h justify-between gap-s py-2xs ink-subtle">
-            <span>Expected</span>
-            <span>{formatHours(expectedMinutes)}</span>
-          </div>
+          {expectedMinutes !== null && (
+            <div class="stack-h justify-between gap-s py-2xs ink-subtle">
+              <span>Expected</span>
+              <span>{formatHours(expectedMinutes)}</span>
+            </div>
+          )}
         </div>
       </Popover>
     </div>
   );
 }
 
-/** Always rendered, so the timesheet conductor can show it once typed hours pass what's expected. */
+/** Rendered whenever hours are expected, so the timesheet conductor can show it once typed hours pass them. */
 function Overtime({
   loggedMinutes,
   expectedMinutes,

@@ -21,7 +21,8 @@ export type TimesheetGridProps = {
   days: Temporal.PlainDate[];
   calendar: Calendar;
   /** What the consultant should log this month, so the totals can show how far they've come. */
-  expectedMinutes: number;
+  /** Null for someone with no expected hours. */
+  expectedMinutes: number | null;
   tasks: Task[];
   entries: TimeEntry[];
   cellsAction: string;

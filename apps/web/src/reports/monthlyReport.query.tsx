@@ -99,6 +99,7 @@ export const monthlyReport = queryPage({
                 email: view.userEmail,
                 name: view.userName,
                 lastDay: users.lastDay,
+                fullDaysExpected: users.fullDaysExpected,
                 ...totals,
               })
               .from(view)
@@ -110,11 +111,13 @@ export const monthlyReport = queryPage({
           );
           return {
             tab,
-            rows: rows.map(({ lastDay, ...row }) => ({
-              ...row,
-              capacityHours:
-                capacityMinutes(month, selected.country, selected.fullDayMinutes, lastDay) / 60,
-            })),
+            rows: rows.map(({ lastDay, fullDaysExpected, ...row }) => {
+              const capacity = capacityMinutes(month, selected.country, selected.fullDayMinutes, {
+                fullDaysExpected,
+                until: lastDay,
+              });
+              return { ...row, capacityHours: capacity === null ? null : capacity / 60 };
+            }),
           };
         }
       }
@@ -131,7 +134,7 @@ export const monthlyReport = queryPage({
     };
     // Everyone employed in the month, including those who logged nothing.
     const employed = await database
-      .select({ lastDay: users.lastDay })
+      .select({ lastDay: users.lastDay, fullDaysExpected: users.fullDaysExpected })
       .from(users)
       .where(
         and(
@@ -144,8 +147,12 @@ export const monthlyReport = queryPage({
       );
     const capacityHours =
       employed.reduce(
-        (sum, { lastDay }) =>
-          sum + capacityMinutes(month, selected.country, selected.fullDayMinutes, lastDay),
+        (sum, { lastDay, fullDaysExpected }) =>
+          sum +
+          (capacityMinutes(month, selected.country, selected.fullDayMinutes, {
+            fullDaysExpected,
+            until: lastDay,
+          }) ?? 0),
         0,
       ) / 60;
     return { organizationFilter, report, total, capacityHours, currency };
@@ -191,7 +198,13 @@ export type ReportRows =
     }
   | {
       tab: "consultants";
-      rows: (Totals & { id: number; email: string; name: string; capacityHours: number })[];
+      rows: (Totals & {
+        id: number;
+        email: string;
+        name: string;
+        /** Null for someone with no expected hours, who has no utilization. */
+        capacityHours: number | null;
+      })[];
     };
 
 type ReportTable = {
@@ -411,8 +424,9 @@ function Utilization({
 }: {
   hours: number;
   billableHours: number;
-  capacityHours: number;
+  capacityHours: number | null;
 }) {
+  if (capacityHours === null) return null;
   return (
     <span class="stack-h flex-nowrap items-center justify-end gap-xs">
       {formatShare(hours, capacityHours)}
@@ -429,8 +443,8 @@ function Utilization({
   );
 }
 
-function Overtime({ hours, capacityHours }: { hours: number; capacityHours: number }) {
-  if (hours <= capacityHours) return null;
+function Overtime({ hours, capacityHours }: { hours: number; capacityHours: number | null }) {
+  if (capacityHours === null || hours <= capacityHours) return null;
   return (
     <span class="ink-subtle fw-regular">+{formatTotalHours((hours - capacityHours) * 60)}</span>
   );
