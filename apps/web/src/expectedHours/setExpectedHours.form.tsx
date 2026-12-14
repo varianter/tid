@@ -23,11 +23,7 @@ export function SetExpectedHoursFormPage({
   const chosen = form.values?.expectedHours ?? (consultant.fullDaysExpected ? "fullDays" : "none");
   const { fieldErrors } = form;
   return (
-    <FormPage
-      title={`Expected hours for ${consultant.name}`}
-      layer="tooltip"
-      width={3}
-    >
+    <FormPage title={`Expected hours for ${consultant.name}`} layer="tooltip" width={3}>
       <Form cancel={cancel} submit="Save" state={form}>
         <Fieldset class="gap-2xs">
           <Fieldset.Legend class="v-form-label">Expected to work</Fieldset.Legend>
