@@ -17,17 +17,36 @@ beforeAll(async () => {
 });
 
 // Every organization invoices, so everyone sees every country's projects.
-test("the invoice data page lists every country's hourly projects, and fixed price when asked", async () => {
-  const page = async (query: string) =>
-    (await requestAs(member, `/month-close/2026-10/invoice-data${query}`)).text();
+test("the invoice data page lists every country's billable projects, fixed price too", async () => {
+  const page = await (await requestAs(member, "/month-close/2026-10/invoice-data")).text();
+  expect(page).toContain("Portal");
+  expect(page).toContain("Bergen owned");
+  expect(page).toContain("Swedish");
+  expect(page).toContain("Fixed");
+  expect(page).not.toContain("Internal");
+  expect(page).not.toContain("Include fixed price");
+});
 
-  const hourly = await page("");
-  expect(hourly).toContain("Portal");
-  expect(hourly).toContain("Bergen owned");
-  expect(hourly).toContain("Swedish");
-  expect(hourly).not.toContain("Fixed");
-  expect(hourly).not.toContain("Internal");
-  expect(await page("?fixedPrice=yes")).toContain("Fixed");
+// Per in Bergen worked on Oslo's Portal and Fixed, and Ola in Oslo on Stockholm's Swedish project.
+test("an organization invoices each contract owner once for its consultants' hours on their projects", async () => {
+  const page = await (await requestAs(member, "/month-close/2026-10/invoice-data")).text();
+  const group = (organization: string, next?: string) =>
+    page.slice(
+      page.indexOf(`>${organization}</h2>`),
+      next === undefined ? undefined : page.indexOf(`>${next}</h2>`),
+    );
+
+  const bergen = group("Bergen", "Oslo");
+  expect(bergen).toContain("Variant Oslo AS");
+  expect(bergen).toContain("OL-1 · Ærlig Øl");
+  expect(bergen).toContain("OL-2 · Ærlig Øl");
+  expect(bergen.match(/subcontracts\/bergen\/oslo\/pdf/g)).toHaveLength(1);
+
+  const oslo = group("Oslo", "Stockholm");
+  expect(oslo).toContain("Variant Stockholm AB");
+  expect(oslo).toContain("/invoice-data/subcontracts/oslo/stockholm/pdf");
+
+  expect(group("Stockholm")).not.toContain("/subcontracts/");
 });
 
 test("the invoice data page warns while an organization's month is open", async () => {

@@ -1,8 +1,9 @@
 import { projects, timeEntriesExport } from "@tid/db/schema";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { database } from "../framework/database";
 import { inMonth } from "../framework/monthCondition";
 import type { InvoiceDataEntry } from "./invoiceDataCsv";
+import { loggedBy } from "./invoicedHours";
 
 /**
  * A project's code, and each of its entries in `month` by everyone, newest first. Undefined for no
@@ -18,8 +19,25 @@ export async function loadInvoiceDataCsv(
     .where(eq(projects.id, projectId));
   if (!project) return undefined;
 
+  const entries = await selectEntries(eq(timeEntriesExport.projectCode, project.code), month);
+  return { projectCode: project.code, entries };
+}
+
+/** The entries in `month` on the projects by the consultants of the organization `legalName`. */
+export const loadSubcontractedEntries = (
+  projectCodes: string[],
+  legalName: string,
+  month: Temporal.PlainYearMonth,
+) =>
+  selectEntries(
+    and(inArray(timeEntriesExport.projectCode, projectCodes), loggedBy(legalName)),
+    month,
+  );
+
+/** By project, then newest first. */
+function selectEntries(where: SQL | undefined, month: Temporal.PlainYearMonth) {
   const view = timeEntriesExport;
-  const entries = await database
+  return database
     .select({
       projectCode: view.projectCode,
       projectName: view.projectName,
@@ -31,7 +49,6 @@ export async function loadInvoiceDataCsv(
       amount: sql`coalesce(${view.amount}, 0)`.mapWith(Number),
     })
     .from(view)
-    .where(and(eq(view.projectCode, project.code), inMonth(view.spentDate, month)))
-    .orderBy(desc(view.spentDate), view.userName, view.taskName);
-  return { projectCode: project.code, entries };
+    .where(and(where, inMonth(view.spentDate, month)))
+    .orderBy(view.projectCode, desc(view.spentDate), view.userName, view.taskName);
 }

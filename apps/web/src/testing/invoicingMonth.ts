@@ -6,7 +6,8 @@ import { onlyRow, organizationIdBySlug } from "./rows";
 
 /**
  * October 2026 with hours on every kind of project, logged from Oslo, Bergen and across contract
- * owners in both countries. `member` is Ola in Oslo; `portalId` is Oslo's hourly project and
+ * owners in both countries. Per in Bergen worked on two of Oslo's projects, and Ola in Oslo on
+ * Stockholm's. `member` is Ola in Oslo; `portalId` is Oslo's hourly project and
  * `internalId` its non-billable one.
  */
 export async function seedInvoicingMonth() {
@@ -30,6 +31,7 @@ export async function seedInvoicingMonth() {
     name: string,
     billing: "hourly" | "fixed_fee" | "non_billable",
     contractOwnerId = oslo,
+    invoicingLeadId?: number,
   ) => {
     const { id } = onlyRow(
       await database
@@ -40,6 +42,7 @@ export async function seedInvoicingMonth() {
           name,
           billing,
           currency: billing === "non_billable" ? null : "NOK",
+          invoicingLeadId,
         })
         .returning(),
     );
@@ -51,7 +54,8 @@ export async function seedInvoicingMonth() {
     );
     return { id, taskId: task.id };
   };
-  const portal = await project("OL-1", "Portal", "hourly");
+  // Ola sends Portal's invoice; the others have no invoicing lead.
+  const portal = await project("OL-1", "Portal", "hourly", oslo, member.id);
   const fixed = await project("OL-2", "Fixed", "fixed_fee");
   const internal = await project("OL-3", "Internal", "non_billable");
   const bergenOwned = await project("OL-4", "Bergen owned", "hourly", bergen);
@@ -70,6 +74,7 @@ export async function seedInvoicingMonth() {
     { userId: member.id, taskId: fixed.taskId, spentOn: monday, minutes: 60 },
     { userId: member.id, taskId: internal.taskId, spentOn: monday, minutes: 60 },
     { userId: bergenMember.id, taskId: portal.taskId, spentOn: tuesday, minutes: 60 },
+    { userId: bergenMember.id, taskId: fixed.taskId, spentOn: tuesday, minutes: 60 },
     { userId: bergenMember.id, taskId: bergenOwned.taskId, spentOn: monday, minutes: 60 },
     { userId: member.id, taskId: swedish.taskId, spentOn: monday, minutes: 60 },
   ]);

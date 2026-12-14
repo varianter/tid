@@ -297,14 +297,26 @@ export const people: Person[] = [
     ],
   },
   {
-    // Works on a Trondheim project, so Oslo participates in it.
+    // Works on Trondheim projects for three clients, so Oslo's invoice to Trondheim covers them all.
     name: "Lars Eide",
     email: "lars.eide@example.com",
     organization: "oslo",
     manager: true,
     accountManagerOf: ["Kvist Bank ASA"],
-    usualDay: { portalDevelopment: 7.5 },
-    assignments: [{ project: "LYS1001", rates: [{ rate: 1500 }] }],
+    usualDay: { portalDevelopment: 4.5, patientTravelUsability: 3 },
+    assignments: [
+      { project: "LYS1001", rates: [{ rate: 1500 }] },
+      { project: "FJA1001", rates: [{ rate: 1400 }] },
+      { project: "BOL1001", rates: [{ rate: 1450 }] },
+    ],
+    exceptions: [
+      {
+        from: recentStartWeek,
+        to: 0,
+        weekdays: [Weekday.Friday],
+        hours: { routePlannerDevelopment: 7.5 },
+      },
+    ],
   },
   {
     name: "Astrid Lindqvist",
@@ -332,12 +344,19 @@ export const people: Person[] = [
     ],
   },
   {
-    // Works on an Oslo project, so Stockholm participates in it and her hours are billed in NOK.
+    // Works on two Oslo projects, so Stockholm participates in them and her hours are billed in
+    // NOK.
     name: "Maja Holm",
     email: "maja.holm@example.com",
     organization: "stockholm",
     usualDay: { bankDevelopment: 8 },
-    assignments: [{ project: "KVI1001", rates: [{ rate: 1550 }] }],
+    assignments: [
+      { project: "KVI1001", rates: [{ rate: 1550 }] },
+      { project: "KVI1001-B", rates: [{ rate: 1800 }] },
+    ],
+    exceptions: [
+      { from: recentStartWeek, to: 0, weekdays: [Weekday.Friday], hours: { bankAdvisory: 8 } },
+    ],
   },
 ];
 
