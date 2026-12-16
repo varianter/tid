@@ -327,7 +327,8 @@ export const monthLocks = pgTable(
 );
 
 // Defined in migrations/0002_time_entries_export.sql; drizzle-kit can't manage views with lateral
-// joins.
+// joins. Reporting tools read it as tid_export_reader: a migration that drops and recreates the view
+// must grant select to that role again.
 export const timeEntriesExport = pgView("time_entries_export", {
   accountName: text().notNull(),
   spentDate: plainDate().notNull(),
