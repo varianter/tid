@@ -19,6 +19,28 @@ export const monthParam = z.codec(
 /** `?month=YYYY-MM`, falling back to this month. Spread into a page's query. */
 export const monthField = { month: monthParam.catch(thisMonthInOslo) };
 
+/** Words a link can use for a month relative to today, so a bookmark keeps following the calendar. */
+export const monthKeywords = ["current", "previous"] as const;
+
+export type MonthKeyword = (typeof monthKeywords)[number];
+
+/** A month, or a word naming one relative to today. `resolveMonth` turns it into a month. */
+export type MonthChoice = Temporal.PlainYearMonth | MonthKeyword;
+
+/**
+ * `?month=YYYY-MM`, `current` or `previous`, falling back to this month. A word stays in the URL,
+ * so the page shows another month as time passes.
+ */
+export const monthChoiceField = {
+  month: z.union([z.enum(monthKeywords), monthParam]).catch(thisMonthInOslo),
+};
+
+export function resolveMonth(choice: MonthChoice): Temporal.PlainYearMonth {
+  if (choice === "current") return thisMonthInOslo();
+  if (choice === "previous") return thisMonthInOslo().subtract({ months: 1 });
+  return choice;
+}
+
 export type MonthParamEnv = { Variables: { month: Temporal.PlainYearMonth } };
 
 /** Reads the `:month` route param into `month`, or answers not found when it isn't one. */

@@ -28,26 +28,37 @@ export function Filtered({ by, children }: PropsWithChildren<{ by: Child }>) {
 }
 
 /**
- * A form that changes `field` in the page's query, keeping the rest. It submits on change. It
- * belongs to a `Filtered`, so it sits with the data it narrows.
+ * A form that changes `field` in the page's query, keeping the rest. It submits on change, or with
+ * a button labelled `submit` for a filter where several changes make one choice, like ticking a
+ * few names. It belongs to a `Filtered`, so it sits with the data it narrows.
  */
-export function FilterForm({ field, children }: PropsWithChildren<{ field: string }>) {
+export function FilterForm({
+  field,
+  submit,
+  class: className = "stack-h flex-nowrap gap-3xs br-m p-4xs",
+  children,
+}: PropsWithChildren<{ field: string; submit?: string; class?: string }>) {
   if (!useContext(InsideFiltered)) throw new Error(`The ${field} filter is outside a Filtered`);
-  return (
-    <auto-submit>
-      <form method="get" class="stack-h flex-nowrap gap-3xs br-m p-4xs">
-        {[...usePageSearch()].map(([name, value]) =>
-          name === field ? null : <input type="hidden" name={name} value={value} />,
-        )}
-        {children}
+  const form = (
+    <form method="get" class={className}>
+      {[...usePageSearch()].map(([name, value]) =>
+        name === field ? null : <input type="hidden" name={name} value={value} />,
+      )}
+      {children}
+      {submit ? (
+        <Button type="submit" data-size="small">
+          {submit}
+        </Button>
+      ) : (
         <noscript>
           <Button type="submit" data-size="small">
             Show
           </Button>
         </noscript>
-      </form>
-    </auto-submit>
+      )}
+    </form>
   );
+  return submit ? form : <auto-submit>{form}</auto-submit>;
 }
 
 const checked = "yes";

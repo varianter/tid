@@ -1,6 +1,6 @@
 import { firstDayOf } from "@tid/calendar/calendarMonth";
 import { formatMonth } from "@tid/calendar/dateDisplay";
-import { projects, timeEntriesExport, users } from "@tid/db/schema";
+import { organizations, projects, timeEntriesExport, users } from "@tid/db/schema";
 import { formatTotalHours } from "@tid/elements/hours";
 import {
   DataGrid,
@@ -24,6 +24,7 @@ import {
   OrganizationSelect,
   resolveOrganizationFilter,
 } from "../domain/organizations/organizationFilter";
+import { resolveMonth } from "../framework/calendarParams";
 import { database } from "../framework/database";
 import { Filtered } from "../framework/filter";
 import { inMonth } from "../framework/monthCondition";
@@ -33,12 +34,15 @@ import { FixedPriceCheckbox, fixedPriceCondition } from "../projects/fixedPriceF
 import { projectReportUrl } from "../projects/projects.url";
 import { formatShare } from "../share/share";
 import { BillableCheckbox, billableCondition } from "./billableFilter";
+import { ConsultantFilter } from "./consultantFilter";
 import { reportUrl, type Tab, tabs } from "./reports.url";
 
 export const monthlyReport = queryPage({
   url: reportUrl,
   complete: completeOrganization,
-  loader: async (c, { month, tab, billable, fixedPrice }) => {
+  loader: async (c, query) => {
+    const { tab, billable, fixedPrice, consultants } = query;
+    const month = resolveMonth(query.month);
     const organizationFilter = await resolveOrganizationFilter(c);
     if (organizationFilter instanceof Response) return organizationFilter;
     const { selected } = organizationFilter;
@@ -49,6 +53,12 @@ export const monthlyReport = queryPage({
         selected.organizations.map((organization) => organization.legalName),
       ),
       inMonth(view.spentDate, month),
+      // The export view names people by email, the one column it shares with users.
+      consultants &&
+        inArray(
+          view.userEmail,
+          database.select({ email: users.email }).from(users).where(inArray(users.id, consultants)),
+        ),
       billableCondition(billable, view.billable),
       // Fixed price only narrows billable hours, so a report without filters has every hour.
       billable ? fixedPriceCondition(fixedPrice, projects.billing) : undefined,
@@ -129,10 +139,18 @@ export const monthlyReport = queryPage({
       billableHours: sumOf("billableHours"),
       amounts: rows.reduce<Amounts>((total, row) => addAmounts(total, row.amounts), {}),
     };
-    // Everyone employed in the month, including those who logged nothing.
+    // Everyone employed in the month, including those who logged nothing. They're the ones the
+    // consultant filter offers, and the report counts the capacity of those it shows.
     const employed = await database
-      .select({ lastDay: users.lastDay })
+      .select({
+        id: users.id,
+        name: users.name,
+        orgName: organizations.name,
+        lastDay: users.lastDay,
+      })
       .from(users)
+      .innerJoin(organizations, eq(organizations.id, users.orgId))
+      .orderBy(organizations.name, users.name)
       .where(
         and(
           inArray(
@@ -142,13 +160,31 @@ export const monthlyReport = queryPage({
           or(isNull(users.lastDay), gte(users.lastDay, firstDayOf(month))),
         ),
       );
+    // Consultants from another organization, or who weren't employed that month, would narrow
+    // the report to nothing, as after switching organization, so they leave the address.
+    const known = consultants?.filter((id) => employed.some((person) => person.id === id));
+    if (consultants && known?.length !== consultants.length) {
+      return c.redirect(
+        reportUrl.path({ ...query, consultants: known?.length ? known : undefined }),
+      );
+    }
     const capacityHours =
-      employed.reduce(
-        (sum, { lastDay }) =>
-          sum + capacityMinutes(month, selected.country, selected.fullDayMinutes, lastDay),
-        0,
-      ) / 60;
-    return { organizationFilter, report, total, capacityHours, currency };
+      employed
+        .filter(({ id }) => !consultants || consultants.includes(id))
+        .reduce(
+          (sum, { lastDay }) =>
+            sum + capacityMinutes(month, selected.country, selected.fullDayMinutes, lastDay),
+          0,
+        ) / 60;
+    return {
+      month,
+      organizationFilter,
+      consultantChoices: employed,
+      report,
+      total,
+      capacityHours,
+      currency,
+    };
   },
   view: ReportPage,
 });
@@ -206,7 +242,9 @@ const tabLabels: Record<Tab, string> = {
 };
 
 function ReportPage({
+  month,
   organizationFilter,
+  consultantChoices,
   report,
   total,
   capacityHours,
@@ -214,13 +252,15 @@ function ReportPage({
   query,
   href,
 }: {
+  /** The month the report shows, which the query may name relative to today. */
+  month: Temporal.PlainYearMonth;
   organizationFilter: OrganizationFilter;
+  consultantChoices: { id: number; name: string; orgName: string }[];
   report: ReportRows;
   total: Totals;
   capacityHours: number;
   currency: string;
 } & QueryProps<typeof reportUrl>) {
-  const { month } = query;
   const projectHref = (projectId: number) =>
     projectReportUrl.path({
       projectId,
@@ -240,6 +280,18 @@ function ReportPage({
           previousLabel="Previous month"
           nextLabel="Next month"
           years={yearsAround(month, href)}
+          shortcuts={[
+            {
+              label: "Current month",
+              href: href({ month: "current" }),
+              current: query.month === "current",
+            },
+            {
+              label: "Previous month",
+              href: href({ month: "previous" }),
+              current: query.month === "previous",
+            },
+          ]}
         >
           {formatMonth(month)}
         </PeriodNavigation>
@@ -249,6 +301,11 @@ function ReportPage({
         by={
           <>
             <OrganizationSelect {...organizationFilter} />
+            <ConsultantFilter
+              consultants={consultantChoices}
+              chosen={query.consultants}
+              everyoneHref={href({ consultants: undefined })}
+            />
             <BillableCheckbox />
             {query.billable && <FixedPriceCheckbox />}
           </>
