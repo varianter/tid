@@ -53,7 +53,7 @@ function InvoiceDataListPage({
   ].sort((left, right) => left.localeCompare(right, "nb"));
   return (
     <Page
-      title="Month close"
+      title="Invoicing"
       description="Hours on billable projects, to support invoicing"
       period={
         <PeriodNavigation

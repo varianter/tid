@@ -2,7 +2,7 @@ import { z } from "zod";
 import { monthField } from "../framework/calendarParams";
 import { idParam, pageUrl } from "../framework/pageUrl";
 
-/** Every invoice on month close's invoice data page, each as its PDF and CSV, in one zip. */
+/** Every invoice on Invoicing's invoice data page, each as its PDF and CSV, in one zip. */
 export const invoiceDataZipUrl = pageUrl("/invoice-data/zip", z.object(monthField));
 
 const clientInvoiceDataQuery = z.object({ projectId: idParam, ...monthField });

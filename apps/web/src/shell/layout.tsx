@@ -44,7 +44,7 @@ type NavigationSection = {
 };
 
 // Each link goes straight to its page's canonical URL, which a bare section path redirects to.
-// Month close picks its month from the database, so it keeps the redirects.
+// Invoicing picks its month from the database, so it keeps the redirects.
 function navigationFor(user: User | undefined): NavigationSection[] {
   const month = thisMonthInOslo();
   const organization = user?.organization.slug;
@@ -62,7 +62,7 @@ function navigationFor(user: User | undefined): NavigationSection[] {
           section: "/month-close",
           // Managers watch every organization; everyone else closes their own.
           href: user?.isManager ? undefined : ownConsultantHoursPath,
-          label: "Month close",
+          label: "Invoicing",
           icon: "event_available",
         },
       ],

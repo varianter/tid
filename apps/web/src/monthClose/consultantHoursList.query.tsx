@@ -115,7 +115,7 @@ function ConsultantHoursListPage({
       : "open";
   return (
     <Page
-      title="Month close"
+      title="Invoicing"
       description="Whether every consultant has logged their hours"
       period={
         <PeriodNavigation

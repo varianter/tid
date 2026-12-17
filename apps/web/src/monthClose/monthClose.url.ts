@@ -3,7 +3,7 @@ import { organizationField } from "../domain/organizations/organizationFilter";
 import { monthParam } from "../framework/calendarParams";
 import { pageUrl } from "../framework/pageUrl";
 
-/** Where every organization's month close stands, and what its consultants billed. */
+/** Where every organization's month stands, and what its consultants billed. */
 export const monthCloseOverviewUrl = pageUrl(
   "/month-close/:month",
   z.object({ month: monthParam }),
