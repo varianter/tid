@@ -19,7 +19,6 @@ import { and, desc, eq, gte, lt, lte, type SQL, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { consultantPath } from "../consultants/consultants.url";
 import { formatAmount } from "../domain/amount/amount";
-import { managesProject } from "../domain/managers/manager.data";
 import type { UserEnv } from "../domain/users/user";
 import { database } from "../framework/database";
 import {
@@ -123,7 +122,6 @@ export const projectDetails = async (c: Context<UserEnv>) => {
     .orderBy(desc(projectOrganizations.isContractOwner), organizations.name);
 
   const user = c.get("user");
-  const canManageProject = await managesProject(user, id);
 
   return c.render(
     <ProjectDetailsPage
@@ -133,7 +131,7 @@ export const projectDetails = async (c: Context<UserEnv>) => {
         .map((person) => ({ ...person, state: assignmentState(person, today) }))
         .toSorted((a, b) => stateOrder.indexOf(a.state) - stateOrder.indexOf(b.state))}
       participations={participations}
-      canManageProject={canManageProject}
+      canManageProject={user.isManager}
       canAssign={user.isManager}
       canOpenConsultants={user.isManager}
     />,
@@ -188,7 +186,7 @@ type ProjectDetailsPageProps = {
   participations: Participation[];
   /** Edit the project, its tasks, consultants and rates. */
   canManageProject: boolean;
-  /** Any manager may assign their own organization's consultants. */
+  /** Assign any consultant to the project. */
   canAssign: boolean;
   /** Only managers may open a consultant's page. */
   canOpenConsultants: boolean;

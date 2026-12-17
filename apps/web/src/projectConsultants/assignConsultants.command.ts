@@ -1,8 +1,6 @@
 import { todayInOslo } from "@tid/calendar/osloClock";
 import { organizations, projectAssignments, projects, users } from "@tid/db/schema";
 import { and, eq, gte, isNull, lt, or } from "drizzle-orm";
-import { managesProject } from "../domain/managers/manager.data";
-import type { User } from "../domain/users/user";
 import { database } from "../framework/database";
 import { formAction } from "../framework/formAction";
 import { ensureParticipation } from "../projects/projectParticipation.data";
@@ -18,8 +16,6 @@ export const assignConsultants = formAction({
       .from(projects)
       .where(eq(projects.id, projectId));
     if (!project) return c.notFound();
-    const user: User = c.get("user");
-    const canManageProject = await managesProject(user, projectId);
     const today = todayInOslo();
     const people = await database
       .select({
@@ -37,7 +33,6 @@ export const assignConsultants = formAction({
       )
       .where(
         and(
-          canManageProject ? undefined : eq(users.orgId, user.orgId),
           or(isNull(users.lastDay), gte(users.lastDay, today)),
           // Someone whose assignment ended is assigned again the same way.
           or(isNull(projectAssignments.userId), lt(projectAssignments.endsOn, today)),
@@ -46,8 +41,8 @@ export const assignConsultants = formAction({
       .orderBy(organizations.name, users.name);
     return { project, people };
   },
-  // Anyone missing from the page's list is someone this manager may not assign, or the list
-  // went stale, so the page is shown again with who can be assigned now.
+  // Anyone missing from the page's list is already assigned or has left, as the list went stale,
+  // so the page is shown again with who can be assigned now.
   onSubmit: async (_c, { userId }, { project, people }) => {
     const assignable = new Map(people.map((person) => [person.id, person]));
     const chosen = userId.map((id) => assignable.get(id));
