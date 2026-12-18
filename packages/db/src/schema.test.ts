@@ -357,6 +357,43 @@ test("the export prices an entry with its locked rate", async () => {
   ]);
 });
 
+test("the export carries the ids the reporting database keys rows by", async () => {
+  const { organization, project, user, task } = await insertRatedAssignment();
+  const entry = onlyRow(
+    await database
+      .insert(timeEntries)
+      .values({
+        userId: user.id,
+        taskId: task.id,
+        spentOn: Temporal.PlainDate.from("2026-07-01"),
+        minutes: 60,
+      })
+      .returning(),
+  );
+
+  const rows = await database
+    .select({
+      orgId: timeEntriesExport.orgId,
+      entryId: timeEntriesExport.entryId,
+      userId: timeEntriesExport.userId,
+      clientId: timeEntriesExport.clientId,
+      projectId: timeEntriesExport.projectId,
+      taskId: timeEntriesExport.taskId,
+    })
+    .from(timeEntriesExport);
+
+  expect(rows).toEqual([
+    {
+      orgId: organization.id,
+      entryId: entry.id,
+      userId: user.id,
+      clientId: project.clientId,
+      projectId: project.id,
+      taskId: task.id,
+    },
+  ]);
+});
+
 test("a project's billing and currency can't change once time is logged on it", async () => {
   const { project, user, task } = await insertRatedAssignment();
   const setBilling = (billing: "hourly" | "fixed_fee") =>
