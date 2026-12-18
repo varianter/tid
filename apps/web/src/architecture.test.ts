@@ -153,7 +153,13 @@ test("only forms post", () => {
 });
 
 // Adding a timesheet row keeps every `add` already in the query, which a filter would replace.
-const queryFormFiles = ["framework/filter.tsx", "timesheet/timesheetGrid.tsx"];
+// The teammate picker changes whose timesheet it is rather than narrowing it, so it sits in the
+// page's header, away from the filters.
+const queryFormFiles = [
+  "framework/filter.tsx",
+  "timesheet/timesheetGrid.tsx",
+  "timesheet/teammateSelect.tsx",
+];
 
 test("every GET form is a FilterForm", () => {
   const stray = filesContaining(/method="get"/).filter((file) => !queryFormFiles.includes(file));

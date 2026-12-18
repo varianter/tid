@@ -1,25 +1,10 @@
-import { organizations, userIdentities, userRoles, users } from "@tid/db/schema";
-import { and, eq, exists, getTableColumns, sql } from "drizzle-orm";
+import { userIdentities, users } from "@tid/db/schema";
+import { and, eq, sql } from "drizzle-orm";
 import type { User } from "../domain/users/user";
+import { selectUsers } from "../domain/users/user.data";
 import { database } from "../framework/database";
 
 export const identityProvider = "entra";
-
-// One query for everything login hands on, since it runs on every request.
-const selectUsers = () =>
-  database
-    .select({
-      ...getTableColumns(users),
-      organization: getTableColumns(organizations),
-      isManager: exists(
-        database
-          .select()
-          .from(userRoles)
-          .where(and(eq(userRoles.userId, users.id), eq(userRoles.role, "manager"))),
-      ).mapWith(Boolean),
-    })
-    .from(users)
-    .innerJoin(organizations, eq(organizations.id, users.orgId));
 
 export async function findUserByIdentity(
   tenantId: string,

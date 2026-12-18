@@ -1,4 +1,3 @@
-import { thisMonthInOslo } from "@tid/calendar/osloClock";
 import { findIconSvg, iconsPath } from "@tid/ui";
 import { Hono } from "hono";
 import { compress } from "hono/compress";
@@ -30,7 +29,6 @@ import { reports } from "./reports/reports.routes";
 import { ErrorPage } from "./shell/errorPage";
 import { Layout, themeScriptSource, vardeStylesheet } from "./shell/layout";
 import { timesheet } from "./timesheet/timesheet.routes";
-import { monthPath } from "./timesheet/timesheet.url";
 
 const isDevLoginEnabled = process.env.DEV_LOGIN === "true";
 
@@ -151,7 +149,7 @@ if (isDevLoginEnabled) app.route("/dev", dev);
 app.route(signupPath, login.signup);
 app.use(timeMiddleware("auth", login.requireUser));
 
-app.get("/", (c) => c.redirect(monthPath(thisMonthInOslo(), false)));
+app.get("/", (c) => c.redirect("/timesheet"));
 app.route("/timesheet", timesheet);
 app.route("/clients", clients);
 app.route("/projects", projects);
