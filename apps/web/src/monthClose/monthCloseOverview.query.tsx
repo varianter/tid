@@ -140,8 +140,8 @@ function MonthCloseOverviewPage({
   const { month } = query;
   return (
     <Page
-      title="Month close"
-      description="Where each organization's month close stands, and what its consultants billed"
+      title="Invoicing"
+      description="Where each organization's month stands, and what its consultants billed"
       period={
         <PeriodNavigation
           previousHref={href({ month: month.subtract({ months: 1 }) })}
@@ -159,7 +159,7 @@ function MonthCloseOverviewPage({
         columns={[
           { label: "Organization" },
           { label: "Consultants missing hours", kind: "number" },
-          { label: "Month close", kind: "fit" },
+          { label: "Month", kind: "fit" },
           { label: "Hours", kind: "number" },
           { label: "Amount", kind: "number" },
         ]}
@@ -192,7 +192,7 @@ function CountryRows({
         <div class="stack-h items-baseline justify-between gap-m wrap">
           <h2 class="fs-xs fw-bold">{title}</h2>
           <p class="fw-regular">
-            {locked.length} of {organizations.length} month closes locked
+            {locked.length} of {organizations.length} months locked
           </p>
         </div>
       </DataGrid.Group>
@@ -242,7 +242,7 @@ function OrganizationRow({ organization }: { organization: OrganizationToClose }
   );
 }
 
-/** A locked month close is colored; an open one is the usual state. */
+/** A locked month is colored; an open one is the usual state. */
 function MonthCloseBadge({ locked }: { locked: boolean }) {
   return locked ? (
     <Badge palette="green" class="stack-h flex-nowrap items-center gap-3xs">

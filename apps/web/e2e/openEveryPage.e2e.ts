@@ -13,7 +13,7 @@ const pages = [
   { path: "/clients", heading: "Clients" },
   { path: "/projects", heading: "Projects" },
   { path: "/reports", heading: "Reports" },
-  { path: "/month-close", heading: "Month close" },
+  { path: "/month-close", heading: "Invoicing" },
   { path: "/consultants", heading: "Consultants" },
   { path: "/office-summary", heading: "Office summary" },
   { path: "/administration", heading: "Administration" },

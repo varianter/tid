@@ -15,7 +15,7 @@ export function MonthCloseTabs({
   organization: string;
 }) {
   return (
-    <Tabs aria-label="Month close" class="self-start">
+    <Tabs aria-label="Invoicing" class="self-start">
       <Tabs.Link href={monthCloseOverviewUrl.path({ month })} active={active === "overview"}>
         Overview
       </Tabs.Link>
