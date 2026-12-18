@@ -74,10 +74,11 @@ test("a manager adds a rate in a layer, through its repricing step, and lands ba
   await waitUntil("one layer", async () => (await layerCount()) === 1);
   expect(await layerType()).toBe("drawer");
   // The tooltip's placement doesn't carry over, so the drawer keeps to the window's right edge
-  // and runs its full height, once it has slid in.
-  const drawer = await view.evaluate(`(async () => {
+  // and runs its full height, once it has slid in. Its animations are finished rather than awaited:
+  // a CI runner sometimes doesn't advance them, and the wait then hangs the test.
+  const drawer = await view.evaluate(`(() => {
     const layer = document.querySelector(":popover-open");
-    await Promise.allSettled(layer.getAnimations({ subtree: true }).map((animation) => animation.finished));
+    for (const animation of layer.getAnimations({ subtree: true })) animation.finish();
     const { top, right, bottom } = layer.getBoundingClientRect();
     const width = document.documentElement.clientWidth;
     return { side: layer.dataset.side ?? null, right: width - right, top, bottom: innerHeight - bottom };
