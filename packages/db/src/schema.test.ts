@@ -357,7 +357,7 @@ test("the export prices an entry with its locked rate", async () => {
   ]);
 });
 
-test("the export carries the ids the reporting database keys rows by", async () => {
+test("the export carries the ids and organization the reporting import keys rows by", async () => {
   const { organization, project, user, task } = await insertRatedAssignment();
   const entry = onlyRow(
     await database
@@ -379,6 +379,8 @@ test("the export carries the ids the reporting database keys rows by", async () 
       clientId: timeEntriesExport.clientId,
       projectId: timeEntriesExport.projectId,
       taskId: timeEntriesExport.taskId,
+      orgSlug: timeEntriesExport.orgSlug,
+      orgCountry: timeEntriesExport.orgCountry,
     })
     .from(timeEntriesExport);
 
@@ -390,6 +392,8 @@ test("the export carries the ids the reporting database keys rows by", async () 
       clientId: project.clientId,
       projectId: project.id,
       taskId: task.id,
+      orgSlug: organization.slug,
+      orgCountry: organization.country,
     },
   ]);
 });
