@@ -2,6 +2,14 @@ import { z } from "zod";
 
 type PageSchema = z.ZodObject<Record<string, z.ZodType<unknown, string | undefined>>>;
 
+/** The URL's query by name, with a repeated name's values joined by commas. */
+function readQuery(url: string): Record<string, string> {
+  const params = new URL(url).searchParams;
+  return Object.fromEntries(
+    [...new Set(params.keys())].map((name) => [name, params.getAll(name).join(",")]),
+  );
+}
+
 /** A page's state to link to, where a field that may be undefined can be left out. */
 type LinkState<State> = {
   [Key in keyof State as undefined extends State[Key] ? Key : never]?: State[Key];
@@ -19,6 +27,8 @@ export const idParam = z.codec(z.string().regex(/^\d+$/), z.number().refine(Numb
  * A page's address: a route like `/<page>/:<param>`, and a Zod object for its path parameters and
  * query that decodes from the URL and encodes back. Give each query field a `.catch` so a sloppy URL
  * falls back rather than failing, and encode a default to `undefined` to leave it out of the URL.
+ * A list is one value with commas between its items. A name the query repeats, as checkboxes
+ * sharing a name submit, reaches its field as such a list, so the canonical URL joins them.
  * A path parameter that fails to decode means there's no such page.
  */
 export function pageUrl<Schema extends PageSchema>(route: string, schema: Schema) {
@@ -33,12 +43,11 @@ export function pageUrl<Schema extends PageSchema>(route: string, schema: Schema
       ),
     );
   return {
-    // ponytail: one value per name; read with getAll when a field needs several.
     read: (url: string) => {
       const match = pattern.exec(url);
       if (!match) return undefined;
       const parsed = schema.safeParse({
-        ...Object.fromEntries(new URL(url).searchParams),
+        ...readQuery(url),
         ...match.pathname.groups,
       });
       return parsed.success ? parsed.data : undefined;
@@ -51,7 +60,8 @@ export function pageUrl<Schema extends PageSchema>(route: string, schema: Schema
         encodeURIComponent(encoded[name] ?? ""),
       );
       const query = search(state);
-      return query.size ? `${path}?${query}` : path;
+      // A comma is allowed in a query, and left bare it keeps a list short and readable.
+      return query.size ? `${path}?${String(query).replaceAll("%2C", ",")}` : path;
     },
   };
 }

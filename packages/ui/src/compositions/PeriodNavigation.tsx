@@ -29,6 +29,7 @@ export function PeriodNavigation({
   previousLabel,
   nextLabel,
   years,
+  shortcuts,
   children,
 }: PropsWithChildren<{
   previousHref: string;
@@ -40,6 +41,11 @@ export function PeriodNavigation({
    * year. Without any, the label is plain text.
    */
   years?: YearChoice[] | PeriodChoice[];
+  /**
+   * Periods named relative to today, like "Current month", offered above the years. A link to one
+   * keeps following the calendar, where a picked month stays put.
+   */
+  shortcuts?: PeriodChoice[];
 }>) {
   return (
     <nav
@@ -80,6 +86,11 @@ export function PeriodNavigation({
             <nav aria-label="Periods" class="surface-base br-m shadow-mid w-max-3">
               {areYearsWithMonths(years) ? (
                 <DetailsList>
+                  {shortcuts && (
+                    <div class="b-b bc-subtle p-s">
+                      <ChoiceGrid choices={shortcuts} columns={2} />
+                    </div>
+                  )}
                   {years.map((year) => (
                     <DetailsListItem title={year.label} open={year.open}>
                       <ChoiceGrid choices={year.months} />
@@ -87,7 +98,8 @@ export function PeriodNavigation({
                   ))}
                 </DetailsList>
               ) : (
-                <div class="b-all bc-subtle br-m p-s">
+                <div class="stack-v gap-s b-all bc-subtle br-m p-s">
+                  {shortcuts && <ChoiceGrid choices={shortcuts} columns={2} />}
                   <ChoiceGrid choices={years} />
                 </div>
               )}
@@ -117,9 +129,9 @@ export function PeriodNavigation({
 const areYearsWithMonths = (years: YearChoice[] | PeriodChoice[]): years is YearChoice[] =>
   years.every((year) => "months" in year);
 
-function ChoiceGrid({ choices }: { choices: PeriodChoice[] }) {
+function ChoiceGrid({ choices, columns = 3 }: { choices: PeriodChoice[]; columns?: number }) {
   return (
-    <div class="d-grid gap-3xs w-full" style="grid-template-columns: repeat(3, 1fr);">
+    <div class="d-grid gap-3xs w-full" style={`grid-template-columns: repeat(${columns}, 1fr);`}>
       {choices.map((choice) => (
         <a
           href={choice.href}
