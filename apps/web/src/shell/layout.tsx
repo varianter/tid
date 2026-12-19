@@ -35,6 +35,8 @@ type LayoutProps = PropsWithChildren<{
   flash?: Flash;
   /** The bundled browser scripts, loaded on every page. */
   scriptSrcs: string[];
+  /** Whether the menu shows only its icons, as chosen with `<menu-collapse-toggle>`. */
+  menuCollapsed: boolean;
 }>;
 
 type NavigationSection = {
@@ -113,9 +115,17 @@ function isActive(section: string, currentPath: string) {
   return currentPath === section || currentPath.startsWith(`${section}/`);
 }
 
-export function Layout({ currentPath, user, logoutUrl, flash, scriptSrcs, children }: LayoutProps) {
+export function Layout({
+  currentPath,
+  user,
+  logoutUrl,
+  flash,
+  scriptSrcs,
+  menuCollapsed,
+  children,
+}: LayoutProps) {
   return (
-    <html lang="en" class="surface-tinted">
+    <html lang="en" class="surface-tinted" data-menu={menuCollapsed ? "collapsed" : "expanded"}>
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -135,6 +145,7 @@ export function Layout({ currentPath, user, logoutUrl, flash, scriptSrcs, childr
               --fade-color: var(--surface-tinted);
               background: linear-gradient(100deg in oklch, var(--fade-color), oklch(from var(--fade-color) l c h / 0.9) 20%, oklch(from var(--fade-color) l c h / 0.65) 40%, oklch(from var(--fade-color) l c h / 0.35) 60%, oklch(from var(--fade-color) l c h / 0.05) 80%, oklch(from var(--fade-color) l c h / 0));
             }
+            #nav-popover nav { min-width: 240px; }
             @media (min-width: 900px) {
               #nav-popover { display: contents; }
               /* items-stretch on body would otherwise stretch the nav to the
@@ -146,6 +157,67 @@ export function Layout({ currentPath, user, logoutUrl, flash, scriptSrcs, childr
                 top: var(--spacing-2xs);
               }
               .menu-toggle { display: none; }
+
+              /* Collapsed, the menu keeps its icons. Each label stays for screen readers and shows
+                 beside its icon on hover or focus. */
+              [data-menu="collapsed"] #nav-popover nav {
+                min-width: 0;
+                padding-inline: var(--spacing-2xs);
+                /* Above the page, which the labels shown on hover overlap. */
+                z-index: 1;
+              }
+              [data-menu="collapsed"] .menu-header { justify-content: center; }
+              /* Reversed, so the menu's toggle stays in the corner and a second click finds it. */
+              [data-menu="collapsed"] .menu-controls {
+                flex-direction: column-reverse;
+                align-items: center;
+                padding-inline: 0;
+              }
+              [data-menu="collapsed"] .menu-controls .v-button {
+                width: auto;
+                aspect-ratio: 1;
+                padding: 0;
+              }
+              [data-menu="collapsed"] .menu-heading {
+                height: 0;
+                padding: 0;
+                margin-block: var(--spacing-xs);
+                overflow: hidden;
+                border-top: 1px solid var(--border-subtle);
+              }
+              .menu-link { position: relative; }
+              [data-menu="collapsed"] .menu-link { justify-content: center; }
+              [data-menu="collapsed"] .menu-label {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip-path: inset(50%);
+                white-space: nowrap;
+              }
+              [data-menu="collapsed"] .menu-link:is(:hover, :focus-visible) .menu-label {
+                z-index: 1;
+                left: calc(100% + var(--spacing-2xs));
+                top: 50%;
+                translate: 0 -50%;
+                width: auto;
+                height: auto;
+                overflow: visible;
+                clip-path: none;
+                padding: var(--spacing-4xs) var(--spacing-2xs);
+                border: 1px solid var(--border-subtle);
+                border-radius: var(--border-radius-m);
+                background: var(--surface-base);
+                color: var(--ink-prominent);
+              }
+            }
+            /* The drawer on narrow screens always shows the full menu. */
+            @media (max-width: 899px) {
+              menu-collapse-toggle { display: none; }
+            }
+            [data-menu="expanded"] menu-collapse-toggle [data-menu-icon="collapsed"],
+            [data-menu="collapsed"] menu-collapse-toggle [data-menu-icon="expanded"] {
+              display: none;
             }
             /* The toast's popover spans the full width so the toast can be centred. Clicks on the
                empty space beside the toast go through to the page underneath. */
@@ -242,18 +314,16 @@ export function Layout({ currentPath, user, logoutUrl, flash, scriptSrcs, childr
           data-type="drawer"
           data-side="left"
         >
-          <nav
-            class="stack-v gap-4xs w-max-content w-full pl-xs-s pr-xs-s pt-m"
-            style="min-width: 240px;"
-            aria-label="Main"
-          >
-            <span class="stack-h flex-nowrap items-center gap-2xs fs-l fw-bold px-xs py-2xs mb-xs">
+          <nav class="stack-v gap-4xs w-max-content w-full pl-xs-s pr-xs-s pt-m" aria-label="Main">
+            <div class="menu-header stack-h flex-nowrap items-center px-xs py-2xs mb-xs">
               <TidSymbol time={timeOfDayInOslo(new Date())} />
-            </span>
+            </div>
             {navigationFor(user).map(({ heading, links }) => (
               <>
                 {heading && (
-                  <span class="fs-xs  ink-subtle px-xs pt-s pb-4xs fw-medium">{heading}</span>
+                  <span class="menu-heading fs-xs ink-subtle px-xs pt-s pb-4xs fw-medium">
+                    {heading}
+                  </span>
                 )}
                 {links.map(({ section, href, label, icon }) => {
                   const active = isActive(section, currentPath);
@@ -261,35 +331,58 @@ export function Layout({ currentPath, user, logoutUrl, flash, scriptSrcs, childr
                     <a
                       href={href ?? section}
                       aria-current={active ? "page" : undefined}
-                      class={`stack-h flex-nowrap items-center gap-xs px-xs py-2xs br-m ${active ? "surface-tinted ink-prominent" : "ink-subtle bg-wash:hover"}`}
+                      class={`menu-link stack-h flex-nowrap items-center gap-xs px-xs py-2xs br-m ${active ? "surface-tinted ink-prominent" : "ink-subtle bg-wash:hover"}`}
                     >
                       <Icon name={icon} class="lh-snug fs-xs" />
-                      <p class="fs-s">{label}</p>
+                      <span class="menu-label fs-s">{label}</span>
                     </a>
                   );
                 })}
               </>
             ))}
             {user && (
-              <div class="stack-v mt-auto px-xs py-2xs">
-                <a href={consultantPath(user.id)} class="fw-medium">
-                  {user.name}
+              <div class="stack-v mt-auto py-2xs">
+                <a
+                  href={consultantPath(user.id)}
+                  class="menu-link stack-h flex-nowrap items-center gap-xs px-xs py-3xs fw-medium"
+                >
+                  <Icon name="person" class="lh-snug fs-xs" />
+                  <span class="menu-label">{user.name}</span>
                 </a>
-                <a href={logoutUrl} class="fs-s ink-subtle">
-                  Log out
+                <a
+                  href={logoutUrl}
+                  class="menu-link stack-h flex-nowrap items-center gap-xs px-xs py-3xs fs-s ink-subtle"
+                >
+                  <Icon name="logout" class="lh-snug fs-xs" />
+                  <span class="menu-label">Log out</span>
                 </a>
-                <theme-toggle class="mt-xs w-full">
-                  <Button
-                    type="button"
-                    class="pile w-full"
-                    data-variant="outlined"
-                    data-size="small"
-                    aria-label="Toggle between light and dark color scheme"
-                  >
-                    <Icon name="dark_mode" data-scheme="dark" />
-                    <Icon name="light_mode" data-scheme="light" />
-                  </Button>
-                </theme-toggle>
+                <div class="menu-controls stack-h flex-nowrap gap-2xs mt-xs px-xs">
+                  <menu-collapse-toggle>
+                    <Button
+                      type="button"
+                      class="aspect-square p-0"
+                      data-variant="outlined"
+                      data-size="small"
+                      aria-label="Show only icons in the menu"
+                      aria-pressed={menuCollapsed ? "true" : "false"}
+                    >
+                      <Icon name="left_panel_close" data-menu-icon="expanded" />
+                      <Icon name="left_panel_open" data-menu-icon="collapsed" />
+                    </Button>
+                  </menu-collapse-toggle>
+                  <theme-toggle class="flex-1">
+                    <Button
+                      type="button"
+                      class="pile w-full"
+                      data-variant="outlined"
+                      data-size="small"
+                      aria-label="Toggle between light and dark color scheme"
+                    >
+                      <Icon name="dark_mode" data-scheme="dark" />
+                      <Icon name="light_mode" data-scheme="light" />
+                    </Button>
+                  </theme-toggle>
+                </div>
               </div>
             )}
           </nav>

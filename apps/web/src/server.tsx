@@ -2,6 +2,7 @@ import { thisMonthInOslo } from "@tid/calendar/osloClock";
 import { findIconSvg, iconsPath } from "@tid/ui";
 import { Hono } from "hono";
 import { compress } from "hono/compress";
+import { getCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
 import { jsxRenderer } from "hono/jsx-renderer";
@@ -96,6 +97,7 @@ app.use(
         logoutUrl={login.logoutUrl}
         flash={takeFlash(c)}
         scriptSrcs={scripts.map((script) => script.path)}
+        menuCollapsed={getCookie(c, "menu") === "collapsed"}
       >
         {children}
       </Layout>
