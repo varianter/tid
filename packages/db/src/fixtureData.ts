@@ -1,5 +1,5 @@
 import type { Country } from "@tid/calendar/publicHolidays";
-import type { billing } from "./schema";
+import type { billing, workingTime } from "./schema";
 import { Weekday } from "./week";
 
 // Fictional people on fictional customers, shaped after a month of real Harvest data: mostly
@@ -167,6 +167,7 @@ export type Person = {
   manager?: boolean;
   joinedWeek?: number;
   leftWeek?: number;
+  workingTime?: (typeof workingTime.enumValues)[number];
   weekdays?: Weekday[];
   usualDay: DayPlan;
   // Rates per hour in whole units of the project's currency. A rate without fromWeek applies from
@@ -248,6 +249,7 @@ export const people: Person[] = [
     name: "Mona Strand",
     email: "mona.strand@example.com",
     organization: "trondheim",
+    workingTime: "as_needed",
     weekdays: [Weekday.Monday, Weekday.Wednesday, Weekday.Friday],
     usualDay: { cleaning: 3 },
   },

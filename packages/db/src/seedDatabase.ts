@@ -86,6 +86,7 @@ export function seedDatabase(
           ),
           lastDay:
             person.leftWeek === undefined ? null : dayOf(now, person.leftWeek, Weekday.Friday),
+          workingTime: person.workingTime,
         })),
       )
       .returning();
