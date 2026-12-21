@@ -19,7 +19,7 @@ const logged = (time: Partial<LoggedTime>): LoggedTime => ({
   office: "Oslo AS",
   userId: 1,
   lastDay: null,
-  fullDaysExpected: true,
+  workingTime: "full_time",
   month: Temporal.PlainYearMonth.from("2026-09"),
   currency: "NOK",
   hours: 10,
@@ -45,18 +45,18 @@ test("an office adds up its consultants' time, counting each consultant's month 
   ]);
   const oslo = totals.get("Oslo AS");
   // September 2026 has 22 Norwegian workdays of 7.5 hours, for each of the two consultants.
-  expect(oslo).toMatchObject({ consultants: 2, hours: 22, capacityHours: 2 * 22 * 7.5 });
+  expect(oslo).toMatchObject({ consultants: 2, hours: 22, expectedHours: 2 * 22 * 7.5 });
   expect(oslo && averageRates(oslo)).toEqual({ NOK: 1000, EUR: 100 });
   expect(oslo && amountPerConsultant(oslo)).toEqual({ NOK: 4000, EUR: 100 });
   expect(totals.get("Stockholm AB")).toMatchObject({ consultants: 0, hours: 0 });
 });
 
-test("someone with no expected hours adds their hours but no capacity", () => {
+test("someone working as needed adds their hours but no expected hours", () => {
   const totals = summarizeOffices(offices, [
     logged({ userId: 1 }),
-    logged({ userId: 2, fullDaysExpected: false }),
+    logged({ userId: 2, workingTime: "as_needed" }),
   ]);
-  expect(totals.get("Oslo AS")).toMatchObject({ hours: 20, capacityHours: 22 * 7.5 });
+  expect(totals.get("Oslo AS")).toMatchObject({ hours: 20, expectedHours: 22 * 7.5 });
 });
 
 test("the total leaves out money and weighs offices by their hours", () => {

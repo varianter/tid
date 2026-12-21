@@ -13,7 +13,6 @@ import { clients } from "./clients/clients.routes";
 import { consultants } from "./consultants/consultants.routes";
 import { dev, devLogoutUrl, devTenantId, readDevIdentity, requireDevUser } from "./dev/dev.routes";
 import type { PublicEnv } from "./domain/users/user";
-import { expectedHoursRoutes } from "./expectedHours/expectedHours.routes";
 import { bundleBrowserScript } from "./framework/browserScript";
 import { errorReport } from "./framework/errorReport";
 import { takeFlash } from "./framework/flash";
@@ -32,6 +31,7 @@ import { ErrorPage } from "./shell/errorPage";
 import { Layout, themeScriptSource, vardeStylesheet } from "./shell/layout";
 import { timesheet } from "./timesheet/timesheet.routes";
 import { monthPath } from "./timesheet/timesheet.url";
+import { workingTimeRoutes } from "./workingTime/workingTime.routes";
 
 const isDevLoginEnabled = process.env.DEV_LOGIN === "true";
 
@@ -160,7 +160,7 @@ app.route("/projects/:projectId/consultants", projectConsultants);
 app.route("/reports", reports);
 app.route("/invoice-data", invoiceData);
 app.route("/month-close", monthClose);
-app.route("/consultants/:userId/expected-hours", expectedHoursRoutes);
+app.route("/consultants/:userId/working-time", workingTimeRoutes);
 app.route("/consultants", consultants);
 app.route("/administration", administration);
 app.route("/administration/change-consultant-organization", changeConsultantOrganizationRoutes);

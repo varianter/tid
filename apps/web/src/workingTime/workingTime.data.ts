@@ -1,5 +1,6 @@
 import { users } from "@tid/db/schema";
 import { eq } from "drizzle-orm";
+import type { WorkingTime } from "../domain/expectedHours/expectedHours";
 import { database } from "../framework/database";
 
 export async function loadConsultant(userId: number) {
@@ -8,12 +9,12 @@ export async function loadConsultant(userId: number) {
       id: users.id,
       name: users.name,
       orgId: users.orgId,
-      fullDaysExpected: users.fullDaysExpected,
+      workingTime: users.workingTime,
     })
     .from(users)
     .where(eq(users.id, userId));
   return consultant;
 }
 
-export const setFullDaysExpected = (userId: number, fullDaysExpected: boolean) =>
-  database.update(users).set({ fullDaysExpected }).where(eq(users.id, userId));
+export const saveWorkingTime = (userId: number, workingTime: WorkingTime) =>
+  database.update(users).set({ workingTime }).where(eq(users.id, userId));

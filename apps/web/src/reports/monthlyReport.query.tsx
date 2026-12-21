@@ -17,7 +17,7 @@ import { and, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import type { Child } from "hono/jsx";
 import { consultantPath } from "../consultants/consultants.url";
 import { type Amounts, addAmounts, formatAmounts } from "../domain/amount/amount";
-import { capacityMinutes } from "../domain/capacity/capacity";
+import { expectedHoursColumns, expectedMinutes } from "../domain/expectedHours/expectedHours";
 import {
   completeOrganization,
   type OrganizationFilter,
@@ -98,8 +98,7 @@ export const monthlyReport = queryPage({
                 id: users.id,
                 email: view.userEmail,
                 name: view.userName,
-                lastDay: users.lastDay,
-                fullDaysExpected: users.fullDaysExpected,
+                ...expectedHoursColumns,
                 ...totals,
               })
               .from(view)
@@ -111,12 +110,9 @@ export const monthlyReport = queryPage({
           );
           return {
             tab,
-            rows: rows.map(({ lastDay, fullDaysExpected, ...row }) => {
-              const capacity = capacityMinutes(month, selected.country, selected.fullDayMinutes, {
-                fullDaysExpected,
-                until: lastDay,
-              });
-              return { ...row, capacityHours: capacity === null ? null : capacity / 60 };
+            rows: rows.map(({ lastDay, workingTime, ...row }) => {
+              const expected = expectedMinutes(month, selected, { lastDay, workingTime });
+              return { ...row, expectedHours: expected === null ? null : expected / 60 };
             }),
           };
         }
@@ -134,7 +130,7 @@ export const monthlyReport = queryPage({
     };
     // Everyone employed in the month, including those who logged nothing.
     const employed = await database
-      .select({ lastDay: users.lastDay, fullDaysExpected: users.fullDaysExpected })
+      .select(expectedHoursColumns)
       .from(users)
       .where(
         and(
@@ -145,17 +141,12 @@ export const monthlyReport = queryPage({
           or(isNull(users.lastDay), gte(users.lastDay, firstDayOf(month))),
         ),
       );
-    const capacityHours =
+    const expectedHours =
       employed.reduce(
-        (sum, { lastDay, fullDaysExpected }) =>
-          sum +
-          (capacityMinutes(month, selected.country, selected.fullDayMinutes, {
-            fullDaysExpected,
-            until: lastDay,
-          }) ?? 0),
+        (sum, consultant) => sum + (expectedMinutes(month, selected, consultant) ?? 0),
         0,
       ) / 60;
-    return { organizationFilter, report, total, capacityHours, currency };
+    return { organizationFilter, report, total, expectedHours, currency };
   },
   view: ReportPage,
 });
@@ -203,7 +194,7 @@ export type ReportRows =
         email: string;
         name: string;
         /** Null for someone with no expected hours, who has no utilization. */
-        capacityHours: number | null;
+        expectedHours: number | null;
       })[];
     };
 
@@ -222,7 +213,7 @@ function ReportPage({
   organizationFilter,
   report,
   total,
-  capacityHours,
+  expectedHours,
   currency,
   query,
   href,
@@ -230,7 +221,7 @@ function ReportPage({
   organizationFilter: OrganizationFilter;
   report: ReportRows;
   total: Totals;
-  capacityHours: number;
+  expectedHours: number;
   currency: string;
 } & QueryProps<typeof reportUrl>) {
   const { month } = query;
@@ -267,7 +258,7 @@ function ReportPage({
           </>
         }
       >
-        <Summary {...total} capacityHours={capacityHours} currency={currency} />
+        <Summary {...total} expectedHours={expectedHours} currency={currency} />
         <section>
           <Tabs aria-label="Group by">
             {tabs.map((tabName) => (
@@ -347,9 +338,9 @@ function reportTable(
             <Utilization
               hours={row.hours}
               billableHours={row.billableHours}
-              capacityHours={row.capacityHours}
+              expectedHours={row.expectedHours}
             />,
-            <Overtime hours={row.hours} capacityHours={row.capacityHours} />,
+            <Overtime hours={row.hours} expectedHours={row.expectedHours} />,
             <BillableHours hours={row.hours} billableHours={row.billableHours} />,
             formatAmounts(row.amounts, currency),
           ],
@@ -372,18 +363,18 @@ function Summary({
   hours,
   billableHours,
   amounts,
-  capacityHours,
+  expectedHours,
   currency,
-}: Totals & { capacityHours: number; currency: string }) {
+}: Totals & { expectedHours: number; currency: string }) {
   return (
     <StatList>
       <Stat
         label="Logged"
         value={formatTotalHours(hours * 60)}
-        share={formatShare(hours, capacityHours)}
-        outOf={`${formatTotalHours(capacityHours * 60)}`}
+        share={formatShare(hours, expectedHours)}
+        outOf={`${formatTotalHours(expectedHours * 60)}`}
       >
-        <ProgressBar max={capacityHours} segments={[{ value: hours, palette: "purple" }]} />
+        <ProgressBar max={expectedHours} segments={[{ value: hours, palette: "purple" }]} />
       </Stat>
       <Stat
         label="Billable"
@@ -416,23 +407,23 @@ function BillableHours({ hours, billableHours }: { hours: number; billableHours:
   );
 }
 
-/** Hours against capacity, with the billable share filling the bar first. */
+/** Hours against expected hours, with the billable share filling the bar first. */
 function Utilization({
   hours,
   billableHours,
-  capacityHours,
+  expectedHours,
 }: {
   hours: number;
   billableHours: number;
-  capacityHours: number | null;
+  expectedHours: number | null;
 }) {
-  if (capacityHours === null) return null;
+  if (expectedHours === null) return null;
   return (
     <span class="stack-h flex-nowrap items-center justify-end gap-xs">
-      {formatShare(hours, capacityHours)}
+      {formatShare(hours, expectedHours)}
       <span style={barWidth}>
         <ProgressBar
-          max={capacityHours}
+          max={expectedHours}
           segments={[
             { value: billableHours, palette: "blue" },
             { value: hours - billableHours, palette: "blue", shade: "soft" },
@@ -443,9 +434,9 @@ function Utilization({
   );
 }
 
-function Overtime({ hours, capacityHours }: { hours: number; capacityHours: number | null }) {
-  if (capacityHours === null || hours <= capacityHours) return null;
+function Overtime({ hours, expectedHours }: { hours: number; expectedHours: number | null }) {
+  if (expectedHours === null || hours <= expectedHours) return null;
   return (
-    <span class="ink-subtle fw-regular">+{formatTotalHours((hours - capacityHours) * 60)}</span>
+    <span class="ink-subtle fw-regular">+{formatTotalHours((hours - expectedHours) * 60)}</span>
   );
 }

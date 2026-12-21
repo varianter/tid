@@ -1,6 +1,6 @@
 import type { Country } from "@tid/calendar/publicHolidays";
 import { type Amounts, addAmounts } from "../domain/amount/amount";
-import { capacityMinutes } from "../domain/capacity/capacity";
+import { expectedMinutes, type WorkingTime } from "../domain/expectedHours/expectedHours";
 
 type Office = { legalName: string; country: Country; fullDayMinutes: number };
 
@@ -9,7 +9,7 @@ export type LoggedTime = {
   office: string;
   userId: number;
   lastDay: Temporal.PlainDate | null;
-  fullDaysExpected: boolean;
+  workingTime: WorkingTime;
   month: Temporal.PlainYearMonth;
   currency: string | null;
   hours: number;
@@ -25,7 +25,7 @@ export type OfficeTotals = {
   hours: number;
   billableHours: number;
   billableBaseHours: number;
-  capacityHours: number;
+  expectedHours: number;
   amounts: Amounts;
   ratedHours: Amounts;
 };
@@ -35,14 +35,14 @@ const empty = (): OfficeTotals => ({
   hours: 0,
   billableHours: 0,
   billableBaseHours: 0,
-  capacityHours: 0,
+  expectedHours: 0,
   amounts: {},
   ratedHours: {},
 });
 
 /**
- * Totals per office, keyed by legal name. Consultants are those who logged time, and capacity is
- * theirs in the months they logged it, since users have no start date to tell who was employed.
+ * Totals per office, keyed by legal name. Consultants are those who logged time, and their expected
+ * hours are those of the months they logged it, since users have no start date to tell who was employed.
  */
 export function summarizeOffices(offices: Office[], logged: LoggedTime[]) {
   const totals = new Map(offices.map((office) => [office.legalName, empty()]));
@@ -67,11 +67,7 @@ export function summarizeOffices(offices: Office[], logged: LoggedTime[]) {
     const consultantMonth = `${time.userId} ${time.month}`;
     if (!consultantMonths.has(consultantMonth)) {
       consultantMonths.add(consultantMonth);
-      sum.capacityHours +=
-        (capacityMinutes(time.month, office.country, office.fullDayMinutes, {
-          fullDaysExpected: time.fullDaysExpected,
-          until: time.lastDay,
-        }) ?? 0) / 60;
+      sum.expectedHours += (expectedMinutes(time.month, office, time) ?? 0) / 60;
     }
   }
   for (const [name, people] of consultants) {
@@ -101,9 +97,9 @@ export function totalOfOffices(totals: OfficeTotals[]) {
       hours: total.hours + office.hours,
       billableHours: total.billableHours + office.billableHours,
       billableBaseHours: total.billableBaseHours + office.billableBaseHours,
-      capacityHours: total.capacityHours + office.capacityHours,
+      expectedHours: total.expectedHours + office.expectedHours,
     }),
-    { consultants: 0, hours: 0, billableHours: 0, billableBaseHours: 0, capacityHours: 0 },
+    { consultants: 0, hours: 0, billableHours: 0, billableBaseHours: 0, expectedHours: 0 },
   );
 }
 

@@ -4,7 +4,7 @@ import { rebuildDatabase } from "@tid/db/client";
 import { organizations, userRoles, users } from "@tid/db/schema";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
-import { capacityMinutes } from "../domain/capacity/capacity";
+import { expectedMinutes } from "../domain/expectedHours/expectedHours";
 import type { UserEnv } from "../domain/users/user";
 import { database } from "../framework/database";
 import { requestAsUser, type UserRow } from "../testing/loggedInUser";
@@ -75,10 +75,12 @@ async function loadTrondheim() {
 test("the current month expects hours only up to today", async () => {
   const organization = await loadTrondheim();
   const month = thisMonthInOslo();
-  const dueSoFar = capacityMinutes(month, organization.country, organization.fullDayMinutes, {
-    fullDaysExpected: true,
-    until: todayInOslo(),
-  });
+  const dueSoFar = expectedMinutes(
+    month,
+    organization,
+    { lastDay: null, workingTime: "full_time" },
+    todayInOslo(),
+  );
 
   const consultants = await loadConsultantHours(organization, month);
 

@@ -11,7 +11,6 @@ import {
   userRoles,
   users,
 } from "@tid/db/schema";
-import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { consultants } from "../consultants/consultants.routes";
 import { consultantPath } from "../consultants/consultants.url";
@@ -23,8 +22,8 @@ import { flashLeftBy } from "../testing/flash";
 import { postForm, requestAsUser, type UserRow } from "../testing/loggedInUser";
 import { onlyRow, organizationIdBySlug } from "../testing/rows";
 import { timesheet } from "../timesheet/timesheet.routes";
-import { expectedHoursRoutes } from "./expectedHours.routes";
-import { expectedHoursPath } from "./expectedHours.url";
+import { workingTimeRoutes } from "./workingTime.routes";
+import { workingTimePath } from "./workingTime.url";
 
 let manager: UserRow;
 let cleaner: UserRow;
@@ -35,7 +34,7 @@ const nextMonth = thisMonthInOslo().add({ months: 1 });
 
 const mount = (app: Hono<UserEnv>) =>
   app
-    .route("/consultants/:userId/expected-hours", expectedHoursRoutes)
+    .route("/consultants/:userId/working-time", workingTimeRoutes)
     .route("/consultants", consultants)
     .route("/month-close", monthClose)
     .route("/timesheet", timesheet);
@@ -43,16 +42,8 @@ const mount = (app: Hono<UserEnv>) =>
 const pageText = async (user: UserRow, path: string) =>
   (await requestAsUser(user, mount, path)).text();
 
-const setExpectedHours = (expectedHours: string, as = manager) =>
-  requestAsUser(as, mount, expectedHoursPath(cleaner.id), postForm({ expectedHours }));
-
-const storedFlag = async () =>
-  onlyRow(
-    await database
-      .select({ fullDaysExpected: users.fullDaysExpected })
-      .from(users)
-      .where(eq(users.id, cleaner.id)),
-  ).fullDaysExpected;
+const setWorkingTime = (workingTime: string, as = manager) =>
+  requestAsUser(as, mount, workingTimePath(cleaner.id), postForm({ workingTime }));
 
 /** An hour of cleaning next month, so the timesheet has a row and shows the month's hours. */
 async function logAnHourOfCleaning() {
@@ -91,12 +82,10 @@ beforeEach(async () => {
   ]);
 });
 
-test("someone without expected hours is never missing any, on any page", async () => {
-  expect(await storedFlag()).toBe(true);
-  const response = await setExpectedHours("none");
+test("someone working as needed is never missing hours, on any page", async () => {
+  const response = await setWorkingTime("as_needed");
   expect(response.headers.get("location")).toBe(consultantPath(cleaner.id));
   expect(await flashLeftBy(response)).toEqual({ title: "Changes saved" });
-  expect(await storedFlag()).toBe(false);
 
   const consultantPage = await pageText(manager, consultantPath(cleaner.id, nextMonth));
   expect(consultantPage).toContain("No expected hours");
@@ -114,21 +103,20 @@ test("someone without expected hours is never missing any, on any page", async (
   expect(timesheetPage).not.toContain(">Expected<");
 });
 
-test("full days can be expected again", async () => {
-  await setExpectedHours("none");
-  await setExpectedHours("fullDays");
-  expect(await storedFlag()).toBe(true);
-  expect(await pageText(manager, consultantPath(cleaner.id))).not.toContain("No expected hours");
+test("someone working as needed can go back to full time", async () => {
+  await setWorkingTime("as_needed");
+  await setWorkingTime("full_time");
+  const consultantPage = await pageText(manager, consultantPath(cleaner.id));
+  expect(consultantPage).not.toContain("No expected hours");
 });
 
-test("only the consultant's own managers may set their expected hours", async () => {
-  expect((await setExpectedHours("none", otherManager)).status).toBe(403);
-  expect((await setExpectedHours("none", cleaner)).status).toBe(403);
-  expect(await storedFlag()).toBe(true);
-  expect(await pageText(manager, consultantPath(cleaner.id))).toContain(
-    expectedHoursPath(cleaner.id),
-  );
+test("only the consultant's own managers may set their working time", async () => {
+  expect((await setWorkingTime("as_needed", otherManager)).status).toBe(403);
+  expect((await setWorkingTime("as_needed", cleaner)).status).toBe(403);
+  const consultantPage = await pageText(manager, consultantPath(cleaner.id));
+  expect(consultantPage).not.toContain("No expected hours");
+  expect(consultantPage).toContain(workingTimePath(cleaner.id));
   expect(await pageText(otherManager, consultantPath(cleaner.id))).not.toContain(
-    expectedHoursPath(cleaner.id),
+    workingTimePath(cleaner.id),
   );
 });

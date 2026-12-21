@@ -6,12 +6,12 @@ import type { UserEnv } from "../domain/users/user";
 import { changesSaved } from "../framework/flash";
 import { formAction } from "../framework/formAction";
 import { idParam } from "../framework/pageUrl";
-import { loadConsultant, setFullDaysExpected } from "./expectedHours.data";
-import { SetExpectedHoursFormPage, setExpectedHoursForm } from "./setExpectedHours.form";
+import { SetWorkingTimeFormPage, setWorkingTimeForm } from "./setWorkingTime.form";
+import { loadConsultant, saveWorkingTime } from "./workingTime.data";
 
 // It applies to every month, locked ones too, since only what hours are measured against changes.
-export const setExpectedHours = formAction({
-  schema: setExpectedHoursForm,
+export const setWorkingTime = formAction({
+  schema: setWorkingTimeForm,
   loader: async (c: Context<UserEnv>) => {
     const userId = idParam.safeParse(c.req.param("userId"));
     if (!userId.success) return c.notFound();
@@ -22,9 +22,9 @@ export const setExpectedHours = formAction({
     }
     return { consultant, cancel: consultantPath(consultant.id) };
   },
-  onSubmit: async (_c, { expectedHours }, { consultant, cancel }) => {
-    await setFullDaysExpected(consultant.id, expectedHours === "fullDays");
+  onSubmit: async (_c, { workingTime }, { consultant, cancel }) => {
+    await saveWorkingTime(consultant.id, workingTime);
     return { redirect: cancel, flash: changesSaved };
   },
-  view: SetExpectedHoursFormPage,
+  view: SetWorkingTimeFormPage,
 });

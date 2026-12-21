@@ -3,7 +3,7 @@ import { todayInOslo } from "@tid/calendar/osloClock";
 import type { Country } from "@tid/calendar/publicHolidays";
 import { projects, tasks, timeEntries, users } from "@tid/db/schema";
 import { and, eq, gte, isNull, or, sql } from "drizzle-orm";
-import { capacityMinutes } from "../domain/capacity/capacity";
+import { expectedHoursColumns, expectedMinutes } from "../domain/expectedHours/expectedHours";
 import { database } from "../framework/database";
 import { inMonth } from "../framework/monthCondition";
 
@@ -34,8 +34,7 @@ export async function loadConsultantHours(
     .select({
       id: users.id,
       name: users.name,
-      lastDay: users.lastDay,
-      fullDaysExpected: users.fullDaysExpected,
+      ...expectedHoursColumns,
       minutes: sql`coalesce(sum(${timeEntries.minutes}), 0)`.mapWith(Number),
       billableMinutes:
         sql`coalesce(sum(${timeEntries.minutes}) filter (where ${projects.billing} <> 'non_billable'), 0)`.mapWith(
@@ -56,22 +55,14 @@ export async function loadConsultantHours(
     .orderBy(users.name);
 
   return consultants.map((consultant) => {
-    const until = [consultant.lastDay, dueUntil]
-      .filter((day) => day !== null)
-      .sort(Temporal.PlainDate.compare)[0];
-    const expectedMinutes = capacityMinutes(
-      month,
-      organization.country,
-      organization.fullDayMinutes,
-      { fullDaysExpected: consultant.fullDaysExpected, until },
-    );
+    const expected = expectedMinutes(month, organization, consultant, dueUntil);
     return {
       id: consultant.id,
       name: consultant.name,
       minutes: consultant.minutes,
       billableMinutes: consultant.billableMinutes,
-      expectedMinutes,
-      missingMinutes: Math.max((expectedMinutes ?? 0) - consultant.minutes, 0),
+      expectedMinutes: expected,
+      missingMinutes: Math.max((expected ?? 0) - consultant.minutes, 0),
     };
   });
 }

@@ -4,7 +4,7 @@ import { daysOf } from "@tid/calendar/calendarMonth";
 import { formatMonth } from "@tid/calendar/dateDisplay";
 import { todayInOslo } from "@tid/calendar/osloClock";
 import { Checkbox, Label, Page, PeriodNavigation } from "@tid/ui";
-import { capacityMinutes } from "../domain/capacity/capacity";
+import { expectedMinutes } from "../domain/expectedHours/expectedHours";
 import type { User } from "../domain/users/user";
 import { Filtered, FilterForm, PageSearch } from "../framework/filter";
 import { yearsAround } from "../framework/periodNavigation";
@@ -90,10 +90,7 @@ export function MonthPage({
             <TimesheetGrid
               days={days}
               calendar={calendarFor(country)}
-              expectedMinutes={capacityMinutes(month, country, fullDayMinutes, {
-                fullDaysExpected: user.fullDaysExpected,
-                until: user.lastDay,
-              })}
+              expectedMinutes={expectedMinutes(month, user.organization, user)}
               tasks={tasks}
               entries={entries}
               cellsAction={cellsActionOf(month, search)}

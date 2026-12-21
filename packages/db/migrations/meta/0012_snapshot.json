@@ -1,5 +1,5 @@
 {
-  "id": "4dc82508-2349-44ad-ba91-c26ab033194d",
+  "id": "5f2d6c24-4ec0-4cac-9fa8-0d48430f8315",
   "prevId": "e216c93e-31ce-4190-9e5f-8918117919c3",
   "version": "7",
   "dialect": "postgresql",
@@ -1174,12 +1174,13 @@
           "primaryKey": false,
           "notNull": false
         },
-        "full_days_expected": {
-          "name": "full_days_expected",
-          "type": "boolean",
+        "working_time": {
+          "name": "working_time",
+          "type": "working_time",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true,
-          "default": true
+          "default": "'full_time'"
         },
         "created_at": {
           "name": "created_at",
@@ -1267,6 +1268,14 @@
       "schema": "public",
       "values": [
         "manager"
+      ]
+    },
+    "public.working_time": {
+      "name": "working_time",
+      "schema": "public",
+      "values": [
+        "full_time",
+        "as_needed"
       ]
     }
   },

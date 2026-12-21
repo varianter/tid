@@ -17,10 +17,9 @@ import { attributes } from "@tid/via/attributes";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
-import { capacityMinutes } from "../domain/capacity/capacity";
+import { expectedHoursColumns, expectedMinutes } from "../domain/expectedHours/expectedHours";
 import { managesOrganization } from "../domain/managers/manager";
 import type { UserEnv } from "../domain/users/user";
-import { expectedHoursPath } from "../expectedHours/expectedHours.url";
 import { database } from "../framework/database";
 import { inMonth } from "../framework/monthCondition";
 import { yearsAround } from "../framework/periodNavigation";
@@ -29,6 +28,7 @@ import { type Billing, billingLabels } from "../projects/billing";
 import { projectReportUrl } from "../projects/projects.url";
 import { formatShare } from "../share/share";
 import { MonthEntries, type MonthEntry } from "../timeEntries/monthEntries";
+import { workingTimePath } from "../workingTime/workingTime.url";
 import { consultantsPath, consultantUrl } from "./consultants.url";
 import { loadCurrentBillableProjects } from "./currentBillableProjects.data";
 
@@ -45,12 +45,10 @@ export const consultantDetails = queryPage({
         name: users.name,
         email: users.email,
         firstDay: users.firstDay,
-        lastDay: users.lastDay,
-        fullDaysExpected: users.fullDaysExpected,
+        ...expectedHoursColumns,
         orgId: users.orgId,
         organizationSlug: organizations.slug,
-        country: organizations.country,
-        fullDayMinutes: organizations.fullDayMinutes,
+        workplace: { country: organizations.country, fullDayMinutes: organizations.fullDayMinutes },
       })
       .from(users)
       .innerJoin(organizations, eq(organizations.id, users.orgId))
@@ -95,14 +93,11 @@ export const consultantDetails = queryPage({
     return {
       user,
       viewerIsManager: viewer.isManager,
-      canSetExpectedHours: managesOrganization(viewer, user.orgId),
+      canSetWorkingTime: managesOrganization(viewer, user.orgId),
       currentBillableProjects,
       minutes: monthTotals?.minutes ?? 0,
       billableMinutes: monthTotals?.billableMinutes ?? 0,
-      monthCapacityMinutes: capacityMinutes(month, user.country, user.fullDayMinutes, {
-        fullDaysExpected: user.fullDaysExpected,
-        until: user.lastDay,
-      }),
+      monthExpectedMinutes: expectedMinutes(month, user.workplace, user),
       entries,
     };
   },
@@ -112,11 +107,11 @@ export const consultantDetails = queryPage({
 function ConsultantDetailsPage({
   user,
   viewerIsManager,
-  canSetExpectedHours,
+  canSetWorkingTime,
   currentBillableProjects,
   minutes,
   billableMinutes,
-  monthCapacityMinutes,
+  monthExpectedMinutes,
   entries,
   query: { month },
   href,
@@ -127,16 +122,15 @@ function ConsultantDetailsPage({
     email: string;
     firstDay: Temporal.PlainDate | null;
     lastDay: Temporal.PlainDate | null;
-    fullDaysExpected: boolean;
     organizationSlug: string;
   };
   viewerIsManager: boolean;
-  canSetExpectedHours: boolean;
+  canSetWorkingTime: boolean;
   currentBillableProjects: CurrentProject[];
   minutes: number;
   billableMinutes: number;
   /** Null for someone with no expected hours. */
-  monthCapacityMinutes: number | null;
+  monthExpectedMinutes: number | null;
   entries: MonthEntry[];
 } & QueryProps<typeof consultantUrl>) {
   return (
@@ -147,13 +141,12 @@ function ConsultantDetailsPage({
           {user.email}
           {user.firstDay && <Badge>First day {formatDate(user.firstDay)}</Badge>}
           {user.lastDay && <Badge>Left Variant {formatDate(user.lastDay)}</Badge>}
-          {!user.fullDaysExpected && <Badge>No expected hours</Badge>}
         </>
       }
       actions={[
-        canSetExpectedHours && {
-          label: "Expected hours",
-          href: expectedHoursPath(user.id),
+        canSetWorkingTime && {
+          label: "Working time",
+          href: workingTimePath(user.id),
           [attributes.layer]: true,
         },
       ]}
@@ -180,7 +173,7 @@ function ConsultantDetailsPage({
             <MonthHours
               minutes={minutes}
               billableMinutes={billableMinutes}
-              capacityMinutes={monthCapacityMinutes}
+              expectedMinutes={monthExpectedMinutes}
             />
             <CurrentProjects
               projects={currentBillableProjects}
@@ -234,25 +227,25 @@ function CurrentProjects({
 function MonthHours({
   minutes,
   billableMinutes,
-  capacityMinutes,
+  expectedMinutes,
 }: {
   minutes: number;
   billableMinutes: number;
-  capacityMinutes: number | null;
+  expectedMinutes: number | null;
 }) {
   const nonBillableMinutes = minutes - billableMinutes;
   return (
     <StatList orientation="vertical">
-      {capacityMinutes === null ? (
+      {expectedMinutes === null ? (
         <Stat label="Logged" value={formatTotalHours(minutes)} note="No expected hours" />
       ) : (
         <Stat
           label="Logged"
           value={formatTotalHours(minutes)}
-          share={formatShare(minutes, capacityMinutes)}
-          outOf={`${formatTotalHours(capacityMinutes)}`}
+          share={formatShare(minutes, expectedMinutes)}
+          outOf={`${formatTotalHours(expectedMinutes)}`}
         >
-          <ProgressBar max={capacityMinutes} segments={[{ value: minutes, palette: "purple" }]} />
+          <ProgressBar max={expectedMinutes} segments={[{ value: minutes, palette: "purple" }]} />
         </Stat>
       )}
       <Stat
