@@ -31,6 +31,7 @@ import { ErrorPage } from "./shell/errorPage";
 import { Layout, themeScriptSource, vardeStylesheet } from "./shell/layout";
 import { timesheet } from "./timesheet/timesheet.routes";
 import { monthPath } from "./timesheet/timesheet.url";
+import { workingTimeRoutes } from "./workingTime/workingTime.routes";
 
 const isDevLoginEnabled = process.env.DEV_LOGIN === "true";
 
@@ -159,6 +160,7 @@ app.route("/projects/:projectId/consultants", projectConsultants);
 app.route("/reports", reports);
 app.route("/invoice-data", invoiceData);
 app.route("/month-close", monthClose);
+app.route("/consultants/:userId/working-time", workingTimeRoutes);
 app.route("/consultants", consultants);
 app.route("/administration", administration);
 app.route("/administration/change-consultant-organization", changeConsultantOrganizationRoutes);

@@ -16,6 +16,7 @@ import {
 } from "@tid/ui";
 import { between, eq, sql } from "drizzle-orm";
 import { formatAmounts } from "../domain/amount/amount";
+import { expectedHoursColumns } from "../domain/expectedHours/expectedHours";
 import { database } from "../framework/database";
 import { yearsAround, yearsNear } from "../framework/periodNavigation";
 import { type QueryProps, queryPage } from "../framework/queryPage";
@@ -52,7 +53,7 @@ async function loadLoggedTime(period: Period): Promise<LoggedTime[]> {
     .select({
       office: view.accountName,
       userId: users.id,
-      lastDay: users.lastDay,
+      ...expectedHoursColumns,
       month,
       currency: projects.currency,
       hours: sql`sum(${view.hours})`.mapWith(Number),
@@ -68,7 +69,7 @@ async function loadLoggedTime(period: Period): Promise<LoggedTime[]> {
     .innerJoin(projects, eq(projects.code, view.projectCode))
     .innerJoin(users, eq(users.email, view.userEmail))
     .where(between(view.spentDate, firstDayOf(first), lastDayOf(last)))
-    .groupBy(view.accountName, users.id, users.lastDay, month, projects.currency);
+    .groupBy(view.accountName, users.id, month, projects.currency);
 }
 
 export const officeSummary = queryPage({
@@ -171,11 +172,11 @@ function OfficeSummaryPage({
         </Stat>
         <Stat
           label="Utilization"
-          value={formatShare(total.hours, total.capacityHours)}
-          note={`${formatShare(previousTotal.hours, previousTotal.capacityHours) || "Nothing"} in ${previous}`}
+          value={formatShare(total.hours, total.expectedHours)}
+          note={`${formatShare(previousTotal.hours, previousTotal.expectedHours) || "Nothing"} in ${previous}`}
         >
           <ProgressBar
-            max={total.capacityHours}
+            max={total.expectedHours}
             segments={[{ value: total.hours, palette: "purple" }]}
           />
         </Stat>
@@ -222,7 +223,7 @@ function OfficeSummaryPage({
                 <DataGrid.Row>
                   <DataGrid.Title>{office.name}</DataGrid.Title>
                   {formatShare(totals.billableHours, totals.billableBaseHours)}
-                  {formatShare(totals.hours, totals.capacityHours)}
+                  {formatShare(totals.hours, totals.expectedHours)}
                   {totals.consultants}
                   {formatAmounts(totals.amounts, office.currency)}
                   {formatAmounts(averageRates(totals), office.currency)}
@@ -233,7 +234,7 @@ function OfficeSummaryPage({
               {[
                 "Total",
                 formatShare(total.billableHours, total.billableBaseHours),
-                formatShare(total.hours, total.capacityHours),
+                formatShare(total.hours, total.expectedHours),
                 total.consultants,
                 "",
                 "",

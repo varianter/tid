@@ -70,6 +70,10 @@ export const organizations = pgTable(
   (table) => [check("full_day_minutes_range", sql`${table.fullDayMinutes} between 1 and 1440`)],
 );
 
+// Someone working as needed, like a cleaner, has no expected hours. Their hours still count; only
+// what they're measured against goes.
+export const workingTime = pgEnum("working_time", ["full_time", "as_needed"]);
+
 export const users = pgTable(
   "users",
   {
@@ -80,6 +84,7 @@ export const users = pgTable(
     // Only set for people registered before their first day.
     firstDay: plainDate(),
     lastDay: plainDate(),
+    workingTime: workingTime().notNull().default("full_time"),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
